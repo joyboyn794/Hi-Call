@@ -1,0 +1,367 @@
+import express from "express";
+import http from "node:http";
+import path from "node:path";
+import fs from "node:fs";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { db, jwtSecret, UPLOAD_DIR } from "./db.js";
+
+const PORT = process.env.PORT || 3001;
+const SECRET = jwtSecret();
+const MAX_UPLOAD = 15 * 1024 * 1024;
+const MAX_ROOM = 8; // WebRTC mesh: every peer connects to every other peer
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIST = path.resolve(__dirname, "..", "dist");
+
+const app = express();
+app.disable("x-powered-by");
+app.use(express.json({ limit: "100kb" }));
+app.use((req, res, next) => { res.setHeader("X-Content-Type-Options", "nosniff"); next(); });
+
+/* ---------- helpers ---------- */
+const now = () => Date.now();
+const q = {
+  userById: db.prepare("SELECT id, username, name, last_seen FROM users WHERE id=?"),
+  userByName: db.prepare("SELECT * FROM users WHERE username=?"),
+  members: db.prepare("SELECT m.user_id, m.last_read, u.username, u.name, u.last_seen FROM members m JOIN users u ON u.id=m.user_id WHERE m.conv_id=?"),
+  isMember: db.prepare("SELECT 1 FROM members WHERE conv_id=? AND user_id=?"),
+  convsOf: db.prepare("SELECT c.* FROM convs c JOIN members m ON m.conv_id=c.id WHERE m.user_id=? ORDER BY c.id"),
+  convById: db.prepare("SELECT * FROM convs WHERE id=?"),
+  lastMsg: db.prepare("SELECT id FROM messages WHERE conv_id=? ORDER BY id DESC LIMIT 1"),
+  unread: db.prepare("SELECT COUNT(*) n FROM messages WHERE conv_id=? AND id>? AND sender_id<>?"),
+  msgById: db.prepare("SELECT m.*, f.name f_name, f.mime f_mime, f.size f_size FROM messages m LEFT JOIN files f ON f.id=m.file_id WHERE m.id=?"),
+  msgsPage: db.prepare("SELECT m.*, f.name f_name, f.mime f_mime, f.size f_size FROM messages m LEFT JOIN files f ON f.id=m.file_id WHERE m.conv_id=? AND m.id<? ORDER BY m.id DESC LIMIT ?"),
+  contacts: db.prepare("SELECT DISTINCT m2.user_id id FROM members m1 JOIN members m2 ON m1.conv_id=m2.conv_id WHERE m1.user_id=? AND m2.user_id<>?"),
+};
+
+function msgOut(r) {
+  return {
+    id: r.id, convId: r.conv_id, senderId: r.sender_id, text: r.text, createdAt: r.created_at,
+    file: r.file_id ? { id: r.file_id, name: r.f_name, mime: r.f_mime, size: r.f_size } : null,
+  };
+}
+function convOut(c, userId) {
+  const members = q.members.all(c.id).map(m => ({
+    id: m.user_id, username: m.username, name: m.name, lastRead: m.last_read,
+    online: isOnline(m.user_id), lastSeen: m.last_seen,
+  }));
+  const me = members.find(m => m.id === userId);
+  const last = q.msgsPage.all(c.id, Number.MAX_SAFE_INTEGER, 1)[0];
+  return {
+    id: c.id, type: c.type, title: c.title, createdAt: c.created_at, members,
+    lastMessage: last ? msgOut(last) : null,
+    unread: me ? q.unread.get(c.id, me.lastRead, userId).n : 0,
+  };
+}
+const signToken = u => jwt.sign({ id: u.id }, SECRET, { expiresIn: "30d" });
+const userOut = u => ({ id: u.id, username: u.username, name: u.name });
+
+function auth(req, res, next) {
+  const h = req.headers.authorization || "";
+  const token = h.startsWith("Bearer ") ? h.slice(7) : req.query.t;
+  try {
+    const { id } = jwt.verify(token, SECRET);
+    const u = q.userById.get(id);
+    if (!u) throw new Error("no user");
+    req.user = u; next();
+  } catch { res.status(401).json({ error: "نیاز به ورود دارید." }); }
+}
+
+const attempts = new Map(); // simple brute-force throttle: ip+username -> {n, t}
+function throttled(key) {
+  const a = attempts.get(key);
+  if (!a || now() - a.t > 10 * 60 * 1000) return false;
+  return a.n >= 10;
+}
+function failed(key) {
+  const a = attempts.get(key);
+  if (!a || now() - a.t > 10 * 60 * 1000) attempts.set(key, { n: 1, t: now() });
+  else a.n++;
+}
+
+/* ---------- auth routes ---------- */
+const normUser = s => String(s || "").trim().replace(/^@/, "").toLowerCase();
+const USER_RE = /^[a-z0-9_]{3,20}$/;
+
+app.post("/api/register", async (req, res) => {
+  const username = normUser(req.body.username);
+  const name = String(req.body.name || "").trim().slice(0, 30);
+  const password = String(req.body.password || "");
+  if (!USER_RE.test(username)) return res.status(400).json({ error: "نام کاربری باید ۳ تا ۲۰ حرف انگلیسی، عدد یا _ باشد." });
+  if (!name) return res.status(400).json({ error: "نام نمایشی را وارد کنید." });
+  if (password.length < 6 || password.length > 100) return res.status(400).json({ error: "رمز عبور باید حداقل ۶ کاراکتر باشد." });
+  if (q.userByName.get(username)) return res.status(409).json({ error: "این نام کاربری قبلاً گرفته شده است." });
+  const hash = await bcrypt.hash(password, 10);
+  const info = db.prepare("INSERT INTO users(username,name,pass,created_at) VALUES(?,?,?,?)").run(username, name, hash, now());
+  const u = q.userById.get(info.lastInsertRowid);
+  res.json({ token: signToken(u), user: userOut(u) });
+});
+
+app.post("/api/login", async (req, res) => {
+  const username = normUser(req.body.username);
+  const key = req.ip + "|" + username;
+  if (throttled(key)) return res.status(429).json({ error: "تلاش‌های ناموفق زیاد بود. چند دقیقه بعد دوباره امتحان کنید." });
+  const u = q.userByName.get(username);
+  const ok = u && await bcrypt.compare(String(req.body.password || ""), u.pass);
+  if (!ok) { failed(key); return res.status(401).json({ error: "نام کاربری یا رمز عبور اشتباه است." }); }
+  attempts.delete(key);
+  res.json({ token: signToken(u), user: userOut(u) });
+});
+
+app.get("/api/me", auth, (req, res) => res.json({ user: userOut(req.user) }));
+app.patch("/api/me", auth, (req, res) => {
+  const name = String(req.body.name || "").trim().slice(0, 30);
+  if (!name) return res.status(400).json({ error: "نام نمایشی را وارد کنید." });
+  db.prepare("UPDATE users SET name=? WHERE id=?").run(name, req.user.id);
+  res.json({ user: userOut(q.userById.get(req.user.id)) });
+});
+
+app.get("/api/config", auth, (req, res) => {
+  const iceServers = [{ urls: (process.env.STUN_URLS || "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302").split(",") }];
+  if (process.env.TURN_URL) {
+    iceServers.push({ urls: process.env.TURN_URL.split(","), username: process.env.TURN_USER, credential: process.env.TURN_PASS });
+  }
+  res.json({ iceServers });
+});
+
+app.get("/api/users", auth, (req, res) => {
+  const s = normUser(req.query.q);
+  if (!s) return res.json({ users: [] });
+  const like = "%" + s.replace(/[%_]/g, "") + "%";
+  const rows = db.prepare("SELECT id, username, name FROM users WHERE id<>? AND (username LIKE ? OR lower(name) LIKE ?) ORDER BY username LIMIT 20").all(req.user.id, like, like);
+  res.json({ users: rows });
+});
+
+/* ---------- conversations ---------- */
+app.get("/api/conversations", auth, (req, res) => {
+  res.json({ conversations: q.convsOf.all(req.user.id).map(c => convOut(c, req.user.id)) });
+});
+
+app.post("/api/conversations", auth, (req, res) => {
+  const me = req.user.id;
+  let conv;
+  if (req.body.type === "dm") {
+    const other = Number(req.body.userId);
+    if (!other || other === me || !q.userById.get(other)) return res.status(400).json({ error: "کاربر نامعتبر است." });
+    const key = [me, other].sort((a, b) => a - b).join("-");
+    conv = db.prepare("SELECT * FROM convs WHERE dm_key=?").get(key);
+    if (!conv) {
+      const id = db.transaction(() => {
+        const i = db.prepare("INSERT INTO convs(type,dm_key,created_by,created_at) VALUES('dm',?,?,?)").run(key, me, now()).lastInsertRowid;
+        const ins = db.prepare("INSERT INTO members(conv_id,user_id) VALUES(?,?)");
+        ins.run(i, me); ins.run(i, other);
+        return i;
+      })();
+      conv = q.convById.get(id);
+      pushConv(conv);
+    }
+  } else if (req.body.type === "group") {
+    const title = String(req.body.title || "").trim().slice(0, 40);
+    const ids = [...new Set((req.body.memberIds || []).map(Number))].filter(i => i && i !== me && q.userById.get(i));
+    if (!title) return res.status(400).json({ error: "اسم گروه را وارد کنید." });
+    if (!ids.length) return res.status(400).json({ error: "حداقل یک عضو انتخاب کنید." });
+    if (ids.length > 49) return res.status(400).json({ error: "حداکثر ۵۰ عضو." });
+    const id = db.transaction(() => {
+      const i = db.prepare("INSERT INTO convs(type,title,created_by,created_at) VALUES('group',?,?,?)").run(title, me, now()).lastInsertRowid;
+      const ins = db.prepare("INSERT INTO members(conv_id,user_id) VALUES(?,?)");
+      ins.run(i, me); ids.forEach(u => ins.run(i, u));
+      return i;
+    })();
+    conv = q.convById.get(id);
+    pushConv(conv);
+  } else return res.status(400).json({ error: "نوع گفتگو نامعتبر است." });
+  res.json({ conversation: convOut(conv, me) });
+});
+
+app.get("/api/conversations/:id/messages", auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!q.isMember.get(id, req.user.id)) return res.status(403).json({ error: "دسترسی ندارید." });
+  const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+  const rows = q.msgsPage.all(id, before, 50).reverse();
+  res.json({ messages: rows.map(msgOut), hasMore: rows.length === 50 });
+});
+
+app.get("/api/conversations/:id/files", auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!q.isMember.get(id, req.user.id)) return res.status(403).json({ error: "دسترسی ندارید." });
+  const rows = db.prepare("SELECT id, name, mime, size, created_at FROM files WHERE conv_id=? ORDER BY id DESC LIMIT 30").all(id);
+  res.json({ files: rows.map(f => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, createdAt: f.created_at })) });
+});
+
+app.post("/api/conversations/:id/upload", auth, express.raw({ type: () => true, limit: MAX_UPLOAD }), (req, res) => {
+  const id = Number(req.params.id);
+  if (!q.isMember.get(id, req.user.id)) return res.status(403).json({ error: "دسترسی ندارید." });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "فایل خالی است." });
+  const name = path.basename(String(req.query.name || "file")).slice(0, 120) || "file";
+  const stored = crypto.randomBytes(16).toString("hex");
+  fs.writeFileSync(path.join(UPLOAD_DIR, stored), req.body);
+  const fid = db.prepare("INSERT INTO files(conv_id,uploader_id,name,mime,size,stored,created_at) VALUES(?,?,?,?,?,?,?)")
+    .run(id, req.user.id, name, String(req.query.mime || "").slice(0, 100), req.body.length, stored, now()).lastInsertRowid;
+  const m = addMessage(id, req.user.id, "", fid);
+  res.json({ message: m });
+});
+app.use((err, req, res, next) => {
+  if (err && err.type === "entity.too.large") return res.status(413).json({ error: "حجم فایل بیشتر از ۱۵ مگابایت است." });
+  console.error(err); res.status(500).json({ error: "خطای سرور" });
+});
+
+const INLINE_OK = /^(image\/(png|jpe?g|gif|webp)|video\/(mp4|webm)|audio\/(mpeg|ogg|wav|webm))$/;
+app.get("/api/files/:id", auth, (req, res) => {
+  const f = db.prepare("SELECT * FROM files WHERE id=?").get(Number(req.params.id));
+  if (!f || !q.isMember.get(f.conv_id, req.user.id)) return res.status(404).end();
+  const inline = INLINE_OK.test(f.mime || "");
+  res.setHeader("Content-Type", inline ? f.mime : "application/octet-stream");
+  res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(f.name)}`);
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.sendFile(path.join(UPLOAD_DIR, f.stored));
+});
+
+/* ---------- static frontend ---------- */
+if (fs.existsSync(DIST)) {
+  app.use(express.static(DIST));
+  app.get(/^(?!\/api|\/ws).*/, (req, res) => res.sendFile(path.join(DIST, "index.html")));
+}
+
+/* ---------- realtime ---------- */
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024 });
+const sockets = new Map(); // userId -> Set<ws>
+const rooms = new Map();   // code -> Map<peerId, {ws, user}>
+const isOnline = id => (sockets.get(id)?.size || 0) > 0;
+const send = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+const sendUser = (uid, obj) => sockets.get(uid)?.forEach(ws => send(ws, obj));
+const memberIds = convId => q.members.all(convId).map(m => m.user_id);
+
+function pushConv(conv) {
+  memberIds(conv.id).forEach(uid => sendUser(uid, { t: "conv", conversation: convOut(conv, uid) }));
+}
+function addMessage(convId, senderId, text, fileId = null) {
+  const id = db.prepare("INSERT INTO messages(conv_id,sender_id,text,file_id,created_at) VALUES(?,?,?,?,?)").run(convId, senderId, text, fileId, now()).lastInsertRowid;
+  db.prepare("UPDATE members SET last_read=? WHERE conv_id=? AND user_id=?").run(id, convId, senderId);
+  const m = msgOut(q.msgById.get(id));
+  memberIds(convId).forEach(uid => sendUser(uid, { t: "message", message: m }));
+  return m;
+}
+function broadcastPresence(userId, online) {
+  const lastSeen = now();
+  if (!online) db.prepare("UPDATE users SET last_seen=? WHERE id=?").run(lastSeen, userId);
+  q.contacts.all(userId, userId).forEach(c => sendUser(c.id, { t: "presence", userId, online, lastSeen }));
+}
+function leaveRoom(ws) {
+  if (!ws.room) return;
+  const room = rooms.get(ws.room);
+  if (room) {
+    room.delete(ws.peerId);
+    room.forEach(p => send(p.ws, { t: "room-peer-left", code: ws.room, peerId: ws.peerId }));
+    if (!room.size) rooms.delete(ws.room);
+  }
+  ws.room = null;
+}
+const CODE_RE = /^[a-z0-9]{6,32}$/;
+
+wss.on("connection", (ws, req) => {
+  let user;
+  try {
+    const token = new URL(req.url, "http://x").searchParams.get("token");
+    user = q.userById.get(jwt.verify(token, SECRET).id);
+    if (!user) throw new Error();
+  } catch { ws.close(4001, "unauthorized"); return; }
+
+  ws.user = user; ws.peerId = crypto.randomBytes(6).toString("hex"); ws.room = null; ws.alive = true;
+  const first = !isOnline(user.id);
+  if (!sockets.has(user.id)) sockets.set(user.id, new Set());
+  sockets.get(user.id).add(ws);
+  if (first) broadcastPresence(user.id, true);
+  ws.on("pong", () => { ws.alive = true; });
+
+  ws.on("message", raw => {
+    let d; try { d = JSON.parse(raw); } catch { return; }
+    const me = user.id;
+    switch (d.t) {
+      case "send": {
+        const text = String(d.text || "").trim().slice(0, 4000);
+        if (!text || !q.isMember.get(Number(d.convId), me)) return;
+        addMessage(Number(d.convId), me, text);
+        break;
+      }
+      case "read": {
+        const cid = Number(d.convId);
+        if (!q.isMember.get(cid, me)) return;
+        const last = q.lastMsg.get(cid);
+        if (!last) return;
+        db.prepare("UPDATE members SET last_read=MAX(last_read,?) WHERE conv_id=? AND user_id=?").run(last.id, cid, me);
+        memberIds(cid).forEach(uid => sendUser(uid, { t: "read", convId: cid, userId: me, messageId: last.id }));
+        break;
+      }
+      case "typing": {
+        const cid = Number(d.convId);
+        if (!q.isMember.get(cid, me)) return;
+        memberIds(cid).filter(u => u !== me).forEach(uid => sendUser(uid, { t: "typing", convId: cid, userId: me }));
+        break;
+      }
+      case "call-invite": {
+        const cid = Number(d.convId);
+        if (!q.isMember.get(cid, me) || !CODE_RE.test(d.code)) return;
+        let ringing = 0;
+        memberIds(cid).filter(u => u !== me).forEach(uid => {
+          if (isOnline(uid)) ringing++;
+          sendUser(uid, { t: "call-invite", convId: cid, code: d.code, video: !!d.video, from: { id: me, name: user.name } });
+        });
+        send(ws, { t: "call-ringing", code: d.code, count: ringing });
+        break;
+      }
+      case "call-cancel": {
+        const cid = Number(d.convId);
+        if (!q.isMember.get(cid, me)) return;
+        memberIds(cid).filter(u => u !== me).forEach(uid => sendUser(uid, { t: "call-cancel", code: d.code }));
+        break;
+      }
+      case "call-decline": {
+        const cid = Number(d.convId);
+        if (!q.isMember.get(cid, me)) return;
+        memberIds(cid).filter(u => u !== me).forEach(uid => sendUser(uid, { t: "call-declined", code: d.code, userId: me }));
+        sendUser(me, { t: "call-cancel", code: d.code }); // dismiss ringing on my other tabs
+        break;
+      }
+      case "room-join": {
+        if (!CODE_RE.test(d.code)) return;
+        leaveRoom(ws);
+        let room = rooms.get(d.code);
+        if (!room) rooms.set(d.code, room = new Map());
+        if (room.size >= MAX_ROOM) return send(ws, { t: "room-full", code: d.code });
+        const peers = [...room].map(([peerId, p]) => ({ peerId, user: { id: p.ws.user.id, name: p.ws.user.name } }));
+        room.set(ws.peerId, { ws });
+        ws.room = d.code;
+        send(ws, { t: "room-peers", code: d.code, you: ws.peerId, peers });
+        room.forEach((p, pid) => pid !== ws.peerId && send(p.ws, { t: "room-peer-joined", code: d.code, peerId: ws.peerId, user: { id: me, name: user.name } }));
+        break;
+      }
+      case "room-leave": leaveRoom(ws); break;
+      case "signal": {
+        const room = rooms.get(ws.room);
+        const target = room?.get(d.to);
+        if (target) send(target.ws, { t: "signal", from: ws.peerId, data: d.data });
+        break;
+      }
+    }
+  });
+
+  ws.on("close", () => {
+    leaveRoom(ws);
+    const set = sockets.get(user.id);
+    set.delete(ws);
+    if (!set.size) { sockets.delete(user.id); broadcastPresence(user.id, false); }
+  });
+});
+
+setInterval(() => {
+  wss.clients.forEach(ws => {
+    if (!ws.alive) return ws.terminate();
+    ws.alive = false; ws.ping();
+  });
+}, 30000);
+
+server.listen(PORT, () => console.log(`Hi call server on http://localhost:${PORT}`));

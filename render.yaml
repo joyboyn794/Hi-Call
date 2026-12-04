@@ -1,0 +1,13 @@
+# Render.com blueprint. A persistent disk (paid plan) keeps accounts, messages and files across deploys.
+services:
+  - type: web
+    name: hi-call
+    runtime: docker
+    plan: starter
+    disk:
+      name: hicall-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /data
