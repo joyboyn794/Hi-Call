@@ -305,7 +305,7 @@ wss.on("connection", (ws, req) => {
       case "watch-sync": {
         const code = String(d.room || ""), room = watchRooms.get(code);
         if (!room || ws.watchRoom !== code) return;
-        const action = ["load", "play", "pause", "seek"].includes(d.action) ? d.action : "";
+        const action = ["load", "play", "pause", "seek", "speed", "quality"].includes(d.action) ? d.action : "";
         if (!action) return;
         const event = { t: "watch-sync", room: code, by: me, action };
         if (action === "load") {
@@ -314,6 +314,8 @@ wss.on("connection", (ws, req) => {
           room.url = url; event.url = url;
         }
         if (action === "seek") event.seconds = Math.max(0, Math.min(86400, Number(d.seconds) || 0));
+        if (action === "speed") event.value = [0.5, 0.75, 1, 1.25, 1.5, 2].includes(Number(d.value)) ? Number(d.value) : 1;
+        if (action === "quality") event.value = ["default", "hd1080", "hd720", "large", "medium", "small"].includes(d.value) ? d.value : "default";
         room.peers.forEach(peer => send(peer, event));
         break;
       }
