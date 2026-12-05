@@ -45,6 +45,7 @@ export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveNam
     document.documentElement.dataset.hcReducedMotion = String(!!prefs.reducedMotion);
     document.documentElement.dataset.hcFontScale = prefs.fontScale || "normal";
     try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* storage unavailable */ }
+    window.dispatchEvent(new Event("hicall-settings-changed"));
   }, [prefs]);
 
   function updatePref(key, value) {
@@ -79,6 +80,7 @@ export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveNam
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) throw new Error("unsupported");
       const ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume();
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
       oscillator.type = "sine";
