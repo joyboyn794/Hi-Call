@@ -5,22 +5,49 @@ import { randomCode } from "./api.js";
 function embedUrl(raw) {
   try {
     const u = new URL(raw);
-    if (u.hostname === "youtu.be") return "https://www.youtube-nocookie.com/embed/" + u.pathname.slice(1) + "?enablejsapi=1&origin=" + encodeURIComponent(location.origin);
-    if (/(^|\\.)youtube\\.com$/.test(u.hostname)) {
-      const id = u.searchParams.get("v") || u.pathname.match(/\\/(?:embed|shorts)\\/([^/?]+)/)?.[1];
-      return id ? "https://www.youtube-nocookie.com/embed/" + id + "?enablejsapi=1&origin=" + encodeURIComponent(location.origin) : "";
+    const host = u.hostname.toLowerCase();
+
+    if (host === "youtu.be") {
+      const id = u.pathname.split("/").filter(Boolean)[0];
+      return id
+        ? "https://www.youtube-nocookie.com/embed/" + id +
+          "?enablejsapi=1&origin=" + encodeURIComponent(location.origin)
+        : "";
     }
-    if (/(^|\\.)aparat\\.com$/.test(u.hostname)) {
-      const id = u.pathname.match(/\\/v\\/([^/?]+)/)?.[1] || u.pathname.split("/").filter(Boolean).pop();
-      return id ? "https://www.aparat.com/video/video/embed/videohash/" + id + "/vt/frame" : "";
+
+    if (host === "youtube.com" || host.endsWith(".youtube.com")) {
+      const parts = u.pathname.split("/").filter(Boolean);
+      const id = u.searchParams.get("v") ||
+        (parts[0] === "embed" || parts[0] === "shorts" ? parts[1] : "");
+
+      return id
+        ? "https://www.youtube-nocookie.com/embed/" + id +
+          "?enablejsapi=1&origin=" + encodeURIComponent(location.origin)
+        : "";
     }
+
+    if (host === "aparat.com" || host.endsWith(".aparat.com")) {
+      const parts = u.pathname.split("/").filter(Boolean);
+      const index = parts.indexOf("v");
+      const id = index >= 0 ? parts[index + 1] : parts[parts.length - 1];
+
+      return id
+        ? "https://www.aparat.com/video/video/embed/videohash/" + id + "/vt/frame"
+        : "";
+    }
+
     return "";
-  } catch { return ""; }
+  } catch {
+    return "";
+  }
 }
 
 export default function WatchParty({ socket, user, notify }) {
   const playerRef = useRef(null);
-  const [room, setRoom] = useState(() => location.hash.match(/#\\/watch\\/([a-z0-9]{6,32})/)?.[1] || "");
+  const [room, setRoom] = useState(() => {
+    const match = location.hash.match(/^#\/watch\/([a-z0-9]{6,32})$/);
+    return match ? match[1] : "";
+  });
   const [roomInput, setRoomInput] = useState("");
   const [url, setUrl] = useState("");
   const [draftUrl, setDraftUrl] = useState("");
