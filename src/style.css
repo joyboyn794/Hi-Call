@@ -236,3 +236,7 @@ html[data-hc-font-scale="large"] .settings-window{font-size:1.08em}
 /* Remove the colored outline around the top search field. */
 .searchbox{border-color:transparent!important;box-shadow:none!important;outline:0!important}
 .searchbox:focus-within{border-color:transparent!important;box-shadow:none!important;outline:0!important}
+
+/* Search field: remove the keyboard-focus ring as well as the wrapper glow. */
+.searchbox input:focus,.searchbox input:focus-visible,.searchbox input:active{outline:none!important;outline-offset:0!important;box-shadow:none!important;border-color:transparent!important}
+.searchbox:focus-within{outline:none!important;box-shadow:none!important;border-color:transparent!important}
