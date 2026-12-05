@@ -32,6 +32,7 @@ function Avatar({ person, small = false, hideDot = false }) {
 function useRing(active) {
   useEffect(() => {
     if (!active) return;
+    try { if (JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}").callSound === false) return; } catch { /* use default */ }
     let ctx; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
     const beep = (t, f) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = 0.04; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.18); };
     const ring = () => { beep(0, 880); beep(0.28, 660); };
@@ -127,7 +128,7 @@ function Main({ user, setUser, onLogout }) {
           setConvs(l => l.map(c => c.id !== m.convId ? c : { ...c, lastMessage: m, unread: mine || viewing ? c.unread : c.unread + 1 }));
           setTyping(t => t[m.convId] ? { ...t, [m.convId]: { ...t[m.convId], [m.senderId]: 0 } } : t);
           if (!mine && viewing) s.send({ t: "read", convId: m.convId });
-          if (!mine && document.hidden && "Notification" in window && Notification.permission === "granted") {
+          if (!mine && document.hidden && "Notification" in window && Notification.permission === "granted" && (() => { try { return JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}").messageNotifications !== false; } catch { return true; } })()) {
             const c = L.convs.find(x => x.id === m.convId), who = c && c.members.find(x => x.id === m.senderId);
             try { new Notification(who ? who.name : "Hi call", { body: m.text || "📎 " + (m.file && m.file.name) }); } catch { /* notifications unsupported */ }
           }
