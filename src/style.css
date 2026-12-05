@@ -248,3 +248,5 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
 .watch-chat-form{display:flex;gap:7px;padding:11px;border-top:1px solid #2a3341}.watch-chat-form button{width:38px;flex-shrink:0;border-radius:10px;background:#6f8fce;color:#101722;display:grid;place-items:center}
 @media(max-width:900px){.watch-layout{grid-template-columns:1fr}.watch-chat{min-height:330px}.watch-chat-list{max-height:220px}}
 @media(max-width:700px){.watch-page{padding:18px 12px}.watch-heading h1{font-size:21px}.watch-entry{padding:28px 16px;margin:4vh auto}.watch-roombar{gap:9px;padding:0 9px;font-size:9px}.watch-roombar b{font-size:9px}.watch-url-form{flex-wrap:wrap}.watch-url-form input{min-width:100%;order:2}.watch-url-form .primary-btn{order:3}.watch-controls{flex-wrap:wrap}.watch-controls span{min-width:100%;order:3}}
+
+.watch-select-label{display:flex;align-items:center;gap:6px;color:#8f9db2;font-size:10px;white-space:nowrap}.watch-select-label select{background:#1c2533;border:1px solid #35445c;border-radius:8px;color:#d9e4f8;padding:6px 8px;font:inherit;font-size:10px;outline:0}
