@@ -45,6 +45,6 @@ html[data-hc-compact="true"] .person-row{padding-top:7px!important;padding-botto
 html[data-hc-compact="true"] .messages{gap:7px}
 html[data-hc-compact="true"] .bubble{padding:8px 11px}
 html[data-hc-reduced-motion="true"] *,html[data-hc-reduced-motion="true"] *::before,html[data-hc-reduced-motion="true"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-html[data-hc-font-scale="small"] .main-area{font-size: .92em}
-html[data-hc-font-scale="large"] .main-area{font-size: 1.08em}
+html[data-hc-font-scale="small"] .app-shell{font-size: .92em}
+html[data-hc-font-scale="large"] .app-shell{font-size: 1.08em}
 @media(max-width:720px){.settings-preference{padding:14px}.settings-preference span{max-width:245px}}
