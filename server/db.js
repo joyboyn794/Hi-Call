@@ -46,3 +46,16 @@ export function jwtSecret() {
   db.prepare("INSERT INTO meta(key,value) VALUES('jwt_secret',?)").run(v);
   return v;
 }
+
+// Key used to encrypt uploaded files at rest (AES-256-GCM). Same persistence
+// pattern as jwtSecret: env var wins, otherwise a random key is generated
+// once and stored in the DB so it survives restarts.
+export function fileEncKey() {
+  const fromEnv = process.env.FILE_ENC_KEY;
+  if (fromEnv) return crypto.createHash("sha256").update(fromEnv).digest();
+  const row = db.prepare("SELECT value FROM meta WHERE key='file_enc_key'").get();
+  if (row) return Buffer.from(row.value, "hex");
+  const v = crypto.randomBytes(32);
+  db.prepare("INSERT INTO meta(key,value) VALUES('file_enc_key',?)").run(v.toString("hex"));
+  return v;
+}

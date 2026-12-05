@@ -7,10 +7,12 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { db, jwtSecret, UPLOAD_DIR } from "./db.js";
+import { db, jwtSecret, fileEncKey, UPLOAD_DIR } from "./db.js";
+import { encryptBuffer, decryptBuffer } from "./crypto.js";
 
 const PORT = process.env.PORT || 3001;
 const SECRET = jwtSecret();
+const FILE_KEY = fileEncKey();
 const MAX_UPLOAD = 15 * 1024 * 1024;
 const MAX_ROOM = 8; // WebRTC mesh: every peer connects to every other peer
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -90,10 +92,12 @@ app.post("/api/register", async (req, res) => {
   const username = normUser(req.body.username);
   const name = String(req.body.name || "").trim().slice(0, 30);
   const password = String(req.body.password || "");
+  const regKey = "register|" + req.ip;
+  if (throttled(regKey)) return res.status(429).json({ error: "تلاش‌های زیادی برای ثبت‌نام بود. چند دقیقه بعد دوباره امتحان کنید." });
   if (!USER_RE.test(username)) return res.status(400).json({ error: "نام کاربری باید ۳ تا ۲۰ حرف انگلیسی، عدد یا _ باشد." });
   if (!name) return res.status(400).json({ error: "نام نمایشی را وارد کنید." });
   if (password.length < 6 || password.length > 100) return res.status(400).json({ error: "رمز عبور باید حداقل ۶ کاراکتر باشد." });
-  if (q.userByName.get(username)) return res.status(409).json({ error: "این نام کاربری قبلاً گرفته شده است." });
+  if (q.userByName.get(username)) { failed(regKey); return res.status(409).json({ error: "این نام کاربری قبلاً گرفته شده است." }); }
   const hash = await bcrypt.hash(password, 10);
   const info = db.prepare("INSERT INTO users(username,name,pass,created_at) VALUES(?,?,?,?)").run(username, name, hash, now());
   const u = q.userById.get(info.lastInsertRowid);
@@ -197,7 +201,7 @@ app.post("/api/conversations/:id/upload", auth, express.raw({ type: () => true, 
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "فایل خالی است." });
   const name = path.basename(String(req.query.name || "file")).slice(0, 120) || "file";
   const stored = crypto.randomBytes(16).toString("hex");
-  fs.writeFileSync(path.join(UPLOAD_DIR, stored), req.body);
+  fs.writeFileSync(path.join(UPLOAD_DIR, stored), encryptBuffer(FILE_KEY, req.body));
   const fid = db.prepare("INSERT INTO files(conv_id,uploader_id,name,mime,size,stored,created_at) VALUES(?,?,?,?,?,?,?)")
     .run(id, req.user.id, name, String(req.query.mime || "").slice(0, 100), req.body.length, stored, now()).lastInsertRowid;
   const m = addMessage(id, req.user.id, "", fid);
@@ -212,11 +216,17 @@ const INLINE_OK = /^(image\/(png|jpe?g|gif|webp)|video\/(mp4|webm)|audio\/(mpeg|
 app.get("/api/files/:id", auth, (req, res) => {
   const f = db.prepare("SELECT * FROM files WHERE id=?").get(Number(req.params.id));
   if (!f || !q.isMember.get(f.conv_id, req.user.id)) return res.status(404).end();
+  let plain;
+  try {
+    plain = decryptBuffer(FILE_KEY, fs.readFileSync(path.join(UPLOAD_DIR, f.stored)));
+  } catch {
+    return res.status(500).json({ error: "فایل قابل بازیابی نیست." });
+  }
   const inline = INLINE_OK.test(f.mime || "");
   res.setHeader("Content-Type", inline ? f.mime : "application/octet-stream");
   res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(f.name)}`);
   res.setHeader("Cache-Control", "private, max-age=86400");
-  res.sendFile(path.join(UPLOAD_DIR, f.stored));
+  res.end(plain);
 });
 
 /* ---------- static frontend ---------- */
@@ -364,4 +374,12 @@ setInterval(() => {
   });
 }, 30000);
 
-server.listen(PORT, () => console.log(`Hi call server on http://localhost:${PORT}`));
+// Only auto-listen when this file is run directly (`node server/index.js`),
+// not when it's imported — e.g. by the test suite, which starts/stops the
+// server itself on an ephemeral port.
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isMain) {
+  server.listen(PORT, () => console.log(`Hi call server on http://localhost:${PORT}`));
+}
+
+export { app, server };
