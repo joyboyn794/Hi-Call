@@ -30,15 +30,37 @@ function Avatar({ person, small = false, hideDot = false }) {
 }
 
 function useRing(active) {
+  const [enabled, setEnabled] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}").callSound !== false; }
+    catch { return true; }
+  });
   useEffect(() => {
-    if (!active) return;
-    try { if (JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}").callSound === false) return; } catch { /* use default */ }
-    let ctx; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-    const beep = (t, f) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = 0.04; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.18); };
+    const sync = () => {
+      try { setEnabled(JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}").callSound !== false); }
+      catch { setEnabled(true); }
+    };
+    window.addEventListener("hicall-settings-changed", sync);
+    return () => window.removeEventListener("hicall-settings-changed", sync);
+  }, []);
+  useEffect(() => {
+    if (!active || !enabled) return;
+    let ctx;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      ctx = new AudioCtx();
+    } catch { return; }
+    const beep = (t, f) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; g.gain.value = 0.04;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.18);
+    };
     const ring = () => { beep(0, 880); beep(0.28, 660); };
-    ring(); const id = setInterval(ring, 2200);
+    ring();
+    const id = setInterval(ring, 2200);
     return () => { clearInterval(id); ctx.close().catch(() => {}); };
-  }, [active]);
+  }, [active, enabled]);
 }
 
 export default function App() {
