@@ -45,7 +45,7 @@ export default function WatchParty({ socket, user, notify }) {
       if (ev.t === "watch-member" && ev.room === room) setMembers(ev.members || []);
       if (ev.t === "watch-sync" && ev.room === room && ev.by !== user.id) {
         if (ev.url) { setUrl(ev.url); setDraftUrl(ev.url); }
-        if (ev.action === "play" || ev.action === "pause" || ev.action === "seek") if (playerRef.current && playerRef.current.contentWindow) { const func = ev.action === "play" ? "playVideo" : ev.action === "pause" ? "pauseVideo" : ev.action === "seek" ? "seekTo" : ""; if (func) playerRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: ev.action === "seek" ? [ev.seconds || 0, true] : [] }), "*"); }
+        if (playerRef.current && playerRef.current.contentWindow) { const funcs = { play: "playVideo", pause: "pauseVideo", seek: "seekTo", speed: "setPlaybackRate", quality: "setPlaybackQuality" }; const func = funcs[ev.action]; const args = ev.action === "seek" ? [ev.seconds || 0, true] : ev.action === "speed" || ev.action === "quality" ? [ev.value] : []; if (func) playerRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*"); }
       }
       if (ev.t === "watch-chat" && ev.room === room) setMessages(list => [...list.slice(-79), ev.message]);
       if (ev.t === "watch-error" && ev.room === room) notify(ev.message || "ورود به اتاق ممکن نشد.");
@@ -77,7 +77,7 @@ export default function WatchParty({ socket, user, notify }) {
     setUrl(next);
     socket?.send({ t: "watch-sync", room, action: "load", url: next });
   }
-  function command(action, seconds) { const func = action === "play" ? "playVideo" : action === "pause" ? "pauseVideo" : action === "seek" ? "seekTo" : ""; if (func && playerRef.current && playerRef.current.contentWindow) playerRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: action === "seek" ? [seconds || 0, true] : [] }), "*"); socket?.send({ t: "watch-sync", room, action, seconds }); }
+  function command(action, value) { const funcs = { play: "playVideo", pause: "pauseVideo", seek: "seekTo", speed: "setPlaybackRate", quality: "setPlaybackQuality" }; const func = funcs[action]; const args = action === "seek" ? [value || 0, true] : action === "speed" || action === "quality" ? [value] : []; if (func && playerRef.current && playerRef.current.contentWindow) playerRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*"); socket?.send({ t: "watch-sync", room, action, seconds: action === "seek" ? value : undefined, value }); }
   function sendChat(e) {
     e.preventDefault();
     const text = chatText.trim();
