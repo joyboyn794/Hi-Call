@@ -7,6 +7,7 @@ import {
 import { api, getToken, setToken, Socket, fileUrl, randomCode, meetLink } from "./api.js";
 import Auth from "./Auth.jsx";
 import Call from "./Call.jsx";
+import SettingsPanel from "./SettingsPanel.jsx";
 
 const COLORS = ["mint", "purple", "orange", "blue"];
 const EMOJIS = ["😀", "😂", "🤣", "😊", "😍", "😎", "🥳", "😢", "😡", "🤔", "👍", "👏", "🙌", "🙏", "💪", "🔥", "❤️", "💔", "🎉", "✨", "🎮", "☕", "🍕", "🌹"];
@@ -385,7 +386,9 @@ function Main({ user, setUser, onLogout }) {
       <div className="call-actions"><button className="danger-btn" onClick={declineCall}><PhoneOff size={17} /> رد</button><button className="primary-btn" onClick={acceptCall}><Phone size={17} /> پاسخ</button></div>
     </div></div>}
 
-    {modal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setModal(""); }}>
+    {modal === "settings" && <SettingsPanel user={user} nameDraft={nameDraft} setNameDraft={setNameDraft} onSaveName={saveName} onLogout={onLogout} onClose={() => setModal("")} />}
+
+    {modal && modal !== "settings" && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setModal(""); }}>
       <div className="modal">
         <button className="modal-close icon-btn" onClick={() => setModal("")}><X size={19} /></button>
         {modal === "meeting" && <><div className="modal-symbol"><Video size={25} /></div><h2>جلسه جدید آماده‌ست!</h2><p>این لینک رو برای دوستات بفرست تا به جلسه ملحق بشن.</p><div className="link-field"><span>{meetLink(meetingCode)}</span><button onClick={() => copy(meetLink(meetingCode))}><Copy size={16} />{copied ? "کپی شد" : "کپی لینک"}</button></div><div className="modal-note"><ShieldCheck size={16} /> هر کسی که لینک را دارد و وارد حساب خودش شده باشد می‌تواند به جلسه بیاید (حداکثر ۸ نفر).</div><button className="primary-btn full" onClick={joinMeeting}>ورود به جلسه</button></>}
@@ -397,10 +400,6 @@ function Main({ user, setUser, onLogout }) {
             <Avatar person={{ color: COLORS[u.id % 4], avatar: u.name.slice(0, 1) }} small /><span><b>{u.name}</b><small>@{u.username}</small></span>{picked && <Check size={16} />}</button>; })}
             {userQuery.trim() && !userResults.length && <div className="files-empty">کاربری پیدا نشد</div>}</div>
           {modal === "newgroup" && <button className="primary-btn full" disabled={busy || !groupTitle.trim() || !groupSel.length} onClick={createGroup}>ساخت گروه</button>}</>}
-        {modal === "settings" && <><div className="modal-symbol"><Settings size={25} /></div><h2>تنظیمات</h2><p dir="ltr">@{user.username}</p>
-          <input className="field" value={nameDraft} onChange={e => setNameDraft(e.target.value)} maxLength={30} placeholder="نام نمایشی" />
-          <button className="primary-btn full" disabled={!nameDraft.trim() || nameDraft.trim() === user.name} onClick={saveName}>ذخیره نام</button>
-          <button className="danger-btn full" onClick={onLogout}><LogOut size={16} /> خروج از حساب</button></>}
         {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌های اخیر» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «جلسات و تماس‌ها» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
         {modal === "notifications" && <><div className="modal-symbol"><Bell size={25} /></div><h2>اعلان‌ها</h2>
           <p>{!("Notification" in window) ? "مرورگر شما از اعلان پشتیبانی نمی‌کند." : Notification.permission === "granted" ? "اعلان پیام‌ها وقتی صفحه در پس‌زمینه است فعال است." : Notification.permission === "denied" ? "اعلان‌ها در مرورگر بسته شده‌اند؛ از تنظیمات سایت در مرورگر باز کن." : "برای دیدن پیام‌های جدید وقتی در تب دیگری هستی، اعلان را فعال کن."}</p>
