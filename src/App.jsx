@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Search, Plus, MessageCircle, Users, Video, Settings, Bell, Phone,
+  Search, Plus, MessageCircle, Users, Video, Film, Settings, Bell, Phone,
   Video as VideoIcon, Paperclip, Smile, Send, MoreHorizontal,
   ChevronDown, Headphones, ShieldCheck, Copy, X, Menu, CircleHelp, LogOut, FileText, PhoneOff, Check
 } from "lucide-react";
@@ -313,7 +313,7 @@ function Main({ user, setUser, onLogout }) {
 
     <main className="main-area">
       <header className="topbar">
-        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "groups" ? "گروه‌ها" : tab === "watch" ? "تماشای گروهی" : "پیام‌ها"}</b></div></div>
+        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "گروه‌ها" : tab === "watch" ? "تماشای گروهی" : "پیام‌ها"}</b></div></div>
         <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{me.avatar}</div></div>
       </header>
       {!connected && <div className="conn-banner">اتصال قطع شد؛ در حال تلاش مجدد…</div>}
