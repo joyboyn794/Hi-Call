@@ -23,7 +23,7 @@ const sections = [
 ];
 
 function readPrefs() {
-  const defaults = { accent: "violet", compact: false, reducedMotion: false, messageNotifications: true, callSound: true, fontScale: "normal" };
+  const defaults = { accent: "violet", compact: false, reducedMotion: false, messageNotifications: true, callSound: true, fontScale: "normal", sendOnEnter: true, showTimestamps: true, autoScroll: true };
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(PREF_KEY) || "{}") }; }
   catch { return defaults; }
 }
@@ -191,6 +191,18 @@ export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveNam
               <div className="settings-accent-list">
                 {[{id:"small",label:"کوچک"},{id:"normal",label:"معمولی"},{id:"large",label:"بزرگ"}].map(x => <button key={x.id} className={(prefs.fontScale || "normal") === x.id ? "selected" : ""} onClick={() => updatePref("fontScale", x.id)}>{x.label}{(prefs.fontScale || "normal") === x.id && <Check size={15} />}</button>)}
               </div>
+            </div>
+            <div className="settings-card settings-preference">
+              <div><b>ارسال با کلید Enter</b><span>با خاموش‌کردن این گزینه، Enter پیام را ارسال نمی‌کند.</span></div>
+              <button type="button" role="switch" aria-label="ارسال با کلید Enter" aria-checked={!!prefs.sendOnEnter} className={prefs.sendOnEnter ? "settings-switch on" : "settings-switch"} onClick={() => updatePref("sendOnEnter", !prefs.sendOnEnter)}><i /></button>
+            </div>
+            <div className="settings-card settings-preference">
+              <div><b>نمایش زمان پیام‌ها</b><span>زمان ارسال را زیر هر پیام نشان بده.</span></div>
+              <button type="button" role="switch" aria-label="نمایش زمان پیام‌ها" aria-checked={!!prefs.showTimestamps} className={prefs.showTimestamps ? "settings-switch on" : "settings-switch"} onClick={() => updatePref("showTimestamps", !prefs.showTimestamps)}><i /></button>
+            </div>
+            <div className="settings-card settings-preference">
+              <div><b>پایین‌رفتن خودکار گفتگو</b><span>با رسیدن پیام جدید، آخرین پیام نمایش داده شود.</span></div>
+              <button type="button" role="switch" aria-label="پایین‌رفتن خودکار گفتگو" aria-checked={!!prefs.autoScroll} className={prefs.autoScroll ? "settings-switch on" : "settings-switch"} onClick={() => updatePref("autoScroll", !prefs.autoScroll)}><i /></button>
             </div>
             <div className="settings-note">میانبر جست‌وجو در برنامه: <b dir="ltr">Ctrl + K</b></div>
           </>}
