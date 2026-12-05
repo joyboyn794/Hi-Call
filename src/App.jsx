@@ -7,6 +7,7 @@ import {
 import { api, getToken, setToken, Socket, fileUrl, randomCode, meetLink } from "./api.js";
 import Auth from "./Auth.jsx";
 import Call from "./Call.jsx";
+import SettingsPanel from "./SettingsPanel.jsx";
 
 const COLORS = ["mint", "purple", "orange", "blue"];
 const EMOJIS = ["😀", "😂", "🤣", "😊", "😍", "😎", "🥳", "😢", "😡", "🤔", "👍", "👏", "🙌", "🙏", "💪", "🔥", "❤️", "💔", "🎉", "✨", "🎮", "☕", "🍕", "🌹"];
@@ -29,14 +30,37 @@ function Avatar({ person, small = false, hideDot = false }) {
 }
 
 function useRing(active) {
+  const [enabled, setEnabled] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}").callSound !== false; }
+    catch { return true; }
+  });
   useEffect(() => {
-    if (!active) return;
-    let ctx; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-    const beep = (t, f) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = 0.04; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.18); };
+    const sync = () => {
+      try { setEnabled(JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}").callSound !== false); }
+      catch { setEnabled(true); }
+    };
+    window.addEventListener("hicall-settings-changed", sync);
+    return () => window.removeEventListener("hicall-settings-changed", sync);
+  }, []);
+  useEffect(() => {
+    if (!active || !enabled) return;
+    let ctx;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      ctx = new AudioCtx();
+    } catch { return; }
+    const beep = (t, f) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; g.gain.value = 0.04;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.18);
+    };
     const ring = () => { beep(0, 880); beep(0.28, 660); };
-    ring(); const id = setInterval(ring, 2200);
+    ring();
+    const id = setInterval(ring, 2200);
     return () => { clearInterval(id); ctx.close().catch(() => {}); };
-  }, [active]);
+  }, [active, enabled]);
 }
 
 export default function App() {
@@ -52,6 +76,27 @@ export default function App() {
 }
 
 function Main({ user, setUser, onLogout }) {
+  // Restore saved preferences when the main app mounts, not only while SettingsPanel is open.
+  useEffect(() => {
+    const applySettings = () => {
+      const defaults = { accent: "violet", compact: false, reducedMotion: false, fontScale: "normal" };
+      let prefs = defaults;
+      try { prefs = { ...defaults, ...JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}") }; }
+      catch { /* use defaults when stored settings are invalid */ }
+      const colors = { violet: "#9b82f6", blue: "#4387f5", cyan: "#35b9c9", rose: "#e879a8" };
+      const color = colors[prefs.accent] || colors.violet;
+      const root = document.documentElement;
+      root.style.setProperty("--hc-blue", color);
+      root.style.setProperty("--hc-blue-bright", color);
+      root.style.setProperty("--settings-accent", color);
+      root.dataset.hcCompact = String(!!prefs.compact);
+      root.dataset.hcReducedMotion = String(!!prefs.reducedMotion);
+      root.dataset.hcFontScale = ["small", "normal", "large"].includes(prefs.fontScale) ? prefs.fontScale : "normal";
+    };
+    applySettings();
+    window.addEventListener("hicall-settings-changed", applySettings);
+    return () => window.removeEventListener("hicall-settings-changed", applySettings);
+  }, []);
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
   const [ice, setIce] = useState([{ urls: "stun:stun.l.google.com:19302" }]);
@@ -126,7 +171,7 @@ function Main({ user, setUser, onLogout }) {
           setConvs(l => l.map(c => c.id !== m.convId ? c : { ...c, lastMessage: m, unread: mine || viewing ? c.unread : c.unread + 1 }));
           setTyping(t => t[m.convId] ? { ...t, [m.convId]: { ...t[m.convId], [m.senderId]: 0 } } : t);
           if (!mine && viewing) s.send({ t: "read", convId: m.convId });
-          if (!mine && document.hidden && "Notification" in window && Notification.permission === "granted") {
+          if (!mine && document.hidden && "Notification" in window && Notification.permission === "granted" && (() => { try { return JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}").messageNotifications !== false; } catch { return true; } })()) {
             const c = L.convs.find(x => x.id === m.convId), who = c && c.members.find(x => x.id === m.senderId);
             try { new Notification(who ? who.name : "Hi call", { body: m.text || "📎 " + (m.file && m.file.name) }); } catch { /* notifications unsupported */ }
           }
@@ -385,7 +430,9 @@ function Main({ user, setUser, onLogout }) {
       <div className="call-actions"><button className="danger-btn" onClick={declineCall}><PhoneOff size={17} /> رد</button><button className="primary-btn" onClick={acceptCall}><Phone size={17} /> پاسخ</button></div>
     </div></div>}
 
-    {modal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setModal(""); }}>
+    {modal === "settings" && <SettingsPanel user={user} nameDraft={nameDraft} setNameDraft={setNameDraft} onSaveName={saveName} onLogout={onLogout} onClose={() => setModal("")} />}
+
+    {modal && modal !== "settings" && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setModal(""); }}>
       <div className="modal">
         <button className="modal-close icon-btn" onClick={() => setModal("")}><X size={19} /></button>
         {modal === "meeting" && <><div className="modal-symbol"><Video size={25} /></div><h2>جلسه جدید آماده‌ست!</h2><p>این لینک رو برای دوستات بفرست تا به جلسه ملحق بشن.</p><div className="link-field"><span>{meetLink(meetingCode)}</span><button onClick={() => copy(meetLink(meetingCode))}><Copy size={16} />{copied ? "کپی شد" : "کپی لینک"}</button></div><div className="modal-note"><ShieldCheck size={16} /> هر کسی که لینک را دارد و وارد حساب خودش شده باشد می‌تواند به جلسه بیاید (حداکثر ۸ نفر).</div><button className="primary-btn full" onClick={joinMeeting}>ورود به جلسه</button></>}
@@ -397,10 +444,6 @@ function Main({ user, setUser, onLogout }) {
             <Avatar person={{ color: COLORS[u.id % 4], avatar: u.name.slice(0, 1) }} small /><span><b>{u.name}</b><small>@{u.username}</small></span>{picked && <Check size={16} />}</button>; })}
             {userQuery.trim() && !userResults.length && <div className="files-empty">کاربری پیدا نشد</div>}</div>
           {modal === "newgroup" && <button className="primary-btn full" disabled={busy || !groupTitle.trim() || !groupSel.length} onClick={createGroup}>ساخت گروه</button>}</>}
-        {modal === "settings" && <><div className="modal-symbol"><Settings size={25} /></div><h2>تنظیمات</h2><p dir="ltr">@{user.username}</p>
-          <input className="field" value={nameDraft} onChange={e => setNameDraft(e.target.value)} maxLength={30} placeholder="نام نمایشی" />
-          <button className="primary-btn full" disabled={!nameDraft.trim() || nameDraft.trim() === user.name} onClick={saveName}>ذخیره نام</button>
-          <button className="danger-btn full" onClick={onLogout}><LogOut size={16} /> خروج از حساب</button></>}
         {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌های اخیر» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «جلسات و تماس‌ها» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
         {modal === "notifications" && <><div className="modal-symbol"><Bell size={25} /></div><h2>اعلان‌ها</h2>
           <p>{!("Notification" in window) ? "مرورگر شما از اعلان پشتیبانی نمی‌کند." : Notification.permission === "granted" ? "اعلان پیام‌ها وقتی صفحه در پس‌زمینه است فعال است." : Notification.permission === "denied" ? "اعلان‌ها در مرورگر بسته شده‌اند؛ از تنظیمات سایت در مرورگر باز کن." : "برای دیدن پیام‌های جدید وقتی در تب دیگری هستی، اعلان را فعال کن."}</p>
