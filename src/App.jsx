@@ -290,7 +290,7 @@ function Main({ user, setUser, onLogout }) {
   return <div className="app-shell">
     <aside className={`sidebar ${mobileNav ? "show" : ""}`} onClick={e => { if (e.target.closest("button")) setMobileNav(false); }}>
       <div className="brand"><div className="brand-mark">H</div><div><b>Hi call</b><span>ارتباط بدون مرز</span></div><button className="icon-btn mobile-close" onClick={() => setMobileNav(false)}><X size={18} /></button></div>
-      <button className="workspace" onClick={() => openModal("workspace")}><span className="workspace-icon">✦</span><span><b>فضای دوستان</b><small>فضای شخصی شما</small></span><ChevronDown size={16} /></button>
+      <button className={`workspace ${tab === "workspace" ? "workspace-active" : ""}`} onClick={() => { setTab("workspace"); setMobileNav(false); }}><span className="workspace-icon">✦</span><span><b>فضای دوستان</b><small>فضای شخصی شما</small></span><ChevronDown size={16} /></button>
       <div className="side-label">منو</div>
       <nav className="main-nav">
         <button className={tab === "messages" ? "selected" : ""} onClick={() => setTab("messages")}><MessageCircle /> پیام‌ها {totalUnread > 0 && <span className="nav-count">{fa(totalUnread)}</span>}</button>
@@ -318,7 +318,34 @@ function Main({ user, setUser, onLogout }) {
       </header>
       {!connected && <div className="conn-banner">اتصال قطع شد؛ در حال تلاش مجدد…</div>}
 
-      {tab === "watch" ? <WatchParty socket={socket} user={user} notify={showToast} /> : tab === "groups" ? (groups.length
+      {tab === "workspace" ? <section className="friends-space">
+        <div className="friends-space-hero">
+          <div className="friends-space-copy">
+            <span className="friends-space-kicker">HI-CALL · FRIENDS SPACE</span>
+            <h1>فضای دوستانه</h1>
+            <p>اینجا با دوستات گفتگو کن، گروه بساز و کنار هم فیلم ببین.</p>
+          </div>
+          <div className="friends-space-symbol"><Users size={42} /></div>
+        </div>
+        <div className="friends-space-section-title"><div><h2>با دوستات وقت بگذرون</h2><p>یک فضا انتخاب کن و شروع کن.</p></div></div>
+        <div className="friends-space-cards">
+          <button className="friends-space-card watch-card" onClick={() => setTab("watch")}>
+            <span className="friends-card-icon"><Film size={25} /></span>
+            <span className="friends-card-content"><b>تماشای گروهی</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
+            <span className="friends-card-action">ورود به تماشا <span>←</span></span>
+          </button>
+          <button className="friends-space-card" onClick={() => setTab("messages")}>
+            <span className="friends-card-icon"><MessageCircle size={25} /></span>
+            <span className="friends-card-content"><b>گفتگو با دوستان</b><small>پیام بده و از حال دوستانت باخبر شو.</small></span>
+            <span className="friends-card-action">رفتن به پیام‌ها <span>←</span></span>
+          </button>
+          <button className="friends-space-card" onClick={() => setTab("groups")}>
+            <span className="friends-card-icon"><Users size={25} /></span>
+            <span className="friends-card-content"><b>گروه‌های دوستان</b><small>یک گروه بساز و جمع دوستانت رو دور هم جمع کن.</small></span>
+            <span className="friends-card-action">دیدن گروه‌ها <span>←</span></span>
+          </button>
+        </div>
+      </section> : tab === "watch" ? <WatchParty socket={socket} user={user} notify={showToast} /> : tab === "groups" ? (groups.length
         ? <section className="groups-page"><div className="groups-head"><h2>گروه‌های شما</h2><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></div>
             <div className="people-list">{groups.map(c => { const v = viewOf(c); return <button key={c.id} className="person-row" onClick={() => openConv(c.id)}><Avatar person={v} hideDot /><span className="person-info"><b>{v.name}</b><small>{v.handle} · {preview(c)}</small></span><span className="person-meta">{c.unread > 0 && <i>{fa(c.unread)}</i>}</span></button>; })}</div></section>
         : <section className="empty-groups"><div className="empty-icon"><Users size={30} /></div><h2>گروه‌های شما</h2><p>برای شروع، یک گروه جدید بساز و دوستانت رو دعوت کن.</p><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></section>)
