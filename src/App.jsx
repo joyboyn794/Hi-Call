@@ -76,6 +76,27 @@ export default function App() {
 }
 
 function Main({ user, setUser, onLogout }) {
+  // Restore saved preferences when the main app mounts, not only while SettingsPanel is open.
+  useEffect(() => {
+    const applySettings = () => {
+      const defaults = { accent: "violet", compact: false, reducedMotion: false, fontScale: "normal" };
+      let prefs = defaults;
+      try { prefs = { ...defaults, ...JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}") }; }
+      catch { /* use defaults when stored settings are invalid */ }
+      const colors = { violet: "#9b82f6", blue: "#4387f5", cyan: "#35b9c9", rose: "#e879a8" };
+      const color = colors[prefs.accent] || colors.violet;
+      const root = document.documentElement;
+      root.style.setProperty("--hc-blue", color);
+      root.style.setProperty("--hc-blue-bright", color);
+      root.style.setProperty("--settings-accent", color);
+      root.dataset.hcCompact = String(!!prefs.compact);
+      root.dataset.hcReducedMotion = String(!!prefs.reducedMotion);
+      root.dataset.hcFontScale = ["small", "normal", "large"].includes(prefs.fontScale) ? prefs.fontScale : "normal";
+    };
+    applySettings();
+    window.addEventListener("hicall-settings-changed", applySettings);
+    return () => window.removeEventListener("hicall-settings-changed", applySettings);
+  }, []);
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
   const [ice, setIce] = useState([{ urls: "stun:stun.l.google.com:19302" }]);
