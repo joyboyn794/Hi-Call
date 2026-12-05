@@ -230,6 +230,7 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024 });
 const sockets = new Map(); // userId -> Set<ws>
 const rooms = new Map();   // code -> Map<peerId, {ws, user}>
+const watchRooms = new Map(); // code -> lightweight synchronized viewing rooms
 const isOnline = id => (sockets.get(id)?.size || 0) > 0;
 const send = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
 const sendUser = (uid, obj) => sockets.get(uid)?.forEach(ws => send(ws, obj));
@@ -261,6 +262,13 @@ function leaveRoom(ws) {
   ws.room = null;
 }
 const CODE_RE = /^[a-z0-9]{6,32}$/;
+function watchMembers(room) { return [...room.peers].map(([id, peer]) => ({ id, name: peer.user.name })); }
+function leaveWatchRoom(ws) {
+  if (!ws.watchRoom) return;
+  const code = ws.watchRoom, room = watchRooms.get(code);
+  if (room) { room.peers.delete(ws.peerId); const members = watchMembers(room); room.peers.forEach(peer => send(peer, { t: "watch-member", room: code, members })); if (!room.peers.size) watchRooms.delete(code); }
+  ws.watchRoom = null;
+}
 
 wss.on("connection", (ws, req) => {
   let user;
@@ -270,7 +278,7 @@ wss.on("connection", (ws, req) => {
     if (!user) throw new Error();
   } catch { ws.close(4001, "unauthorized"); return; }
 
-  ws.user = user; ws.peerId = crypto.randomBytes(6).toString("hex"); ws.room = null; ws.alive = true;
+  ws.user = user; ws.peerId = crypto.randomBytes(6).toString("hex"); ws.room = null; ws.watchRoom = null; ws.alive = true;
   const first = !isOnline(user.id);
   if (!sockets.has(user.id)) sockets.set(user.id, new Set());
   sockets.get(user.id).add(ws);
@@ -281,6 +289,44 @@ wss.on("connection", (ws, req) => {
     let d; try { d = JSON.parse(raw); } catch { return; }
     const me = user.id;
     switch (d.t) {
+      case "watch-join": {
+        const code = String(d.room || "").toLowerCase();
+        if (!CODE_RE.test(code)) return send(ws, { t: "watch-error", room: code, message: "کد اتاق نامعتبر است." });
+        leaveWatchRoom(ws);
+        let room = watchRooms.get(code);
+        if (!room) watchRooms.set(code, room = { peers: new Map(), url: "", messages: [] });
+        if (room.peers.size >= 20) return send(ws, { t: "watch-error", room: code, message: "ظرفیت اتاق (۲۰ نفر) تکمیل است." });
+        room.peers.set(ws.peerId, ws); ws.watchRoom = code;
+        send(ws, { t: "watch-state", room: code, url: room.url, messages: room.messages, members: watchMembers(room) });
+        room.peers.forEach(peer => send(peer, { t: "watch-member", room: code, members: watchMembers(room) }));
+        break;
+      }
+      case "watch-leave": leaveWatchRoom(ws); break;
+      case "watch-sync": {
+        const code = String(d.room || ""), room = watchRooms.get(code);
+        if (!room || ws.watchRoom !== code) return;
+        const action = ["load", "play", "pause", "seek"].includes(d.action) ? d.action : "";
+        if (!action) return;
+        const event = { t: "watch-sync", room: code, by: me, action };
+        if (action === "load") {
+          const url = String(d.url || "").slice(0, 2048);
+          if (!/^https:\/\/(www\.)?(youtube\.com|youtu\.be|aparat\.com)\//i.test(url)) return;
+          room.url = url; event.url = url;
+        }
+        if (action === "seek") event.seconds = Math.max(0, Math.min(86400, Number(d.seconds) || 0));
+        room.peers.forEach(peer => send(peer, event));
+        break;
+      }
+      case "watch-chat": {
+        const code = String(d.room || ""), room = watchRooms.get(code);
+        if (!room || ws.watchRoom !== code) return;
+        const text = String(d.text || "").trim().slice(0, 500);
+        if (!text) return;
+        const message = { id: crypto.randomBytes(6).toString("hex"), name: user.name, text, at: now() };
+        room.messages.push(message); if (room.messages.length > 80) room.messages.shift();
+        room.peers.forEach(peer => send(peer, { t: "watch-chat", room: code, message }));
+        break;
+      }
       case "send": {
         const text = String(d.text || "").trim().slice(0, 4000);
         if (!text || !q.isMember.get(Number(d.convId), me)) return;
@@ -351,6 +397,7 @@ wss.on("connection", (ws, req) => {
 
   ws.on("close", () => {
     leaveRoom(ws);
+    leaveWatchRoom(ws);
     const set = sockets.get(user.id);
     set.delete(ws);
     if (!set.size) { sockets.delete(user.id); broadcastPresence(user.id, false); }
