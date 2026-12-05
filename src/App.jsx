@@ -7,6 +7,7 @@ import {
 import { api, getToken, setToken, Socket, fileUrl, randomCode, meetLink } from "./api.js";
 import Auth from "./Auth.jsx";
 import Call from "./Call.jsx";
+import WatchParty from "./WatchParty.jsx";
 
 const COLORS = ["mint", "purple", "orange", "blue"];
 const EMOJIS = ["😀", "😂", "🤣", "😊", "😍", "😎", "🥳", "😢", "😡", "🤔", "👍", "👏", "🙌", "🙏", "💪", "🔥", "❤️", "💔", "🎉", "✨", "🎮", "☕", "🍕", "🌹"];
@@ -294,6 +295,7 @@ function Main({ user, setUser, onLogout }) {
       <nav className="main-nav">
         <button className={tab === "messages" ? "selected" : ""} onClick={() => setTab("messages")}><MessageCircle /> پیام‌ها {totalUnread > 0 && <span className="nav-count">{fa(totalUnread)}</span>}</button>
         <button className={tab === "groups" ? "selected" : ""} onClick={() => setTab("groups")}><Users /> گروه‌ها</button>
+        <button className={tab === "watch" ? "selected" : ""} onClick={() => setTab("watch")}><Video /> تماشای گروهی</button>
         <button onClick={createMeeting}><Video /> جلسات و تماس‌ها</button>
       </nav>
       <div className="section-head"><span>پیام‌های اخیر</span><button className="tiny-btn" onClick={() => openModal("newchat")}><Plus size={16} /></button></div>
@@ -311,12 +313,12 @@ function Main({ user, setUser, onLogout }) {
 
     <main className="main-area">
       <header className="topbar">
-        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "groups" ? "گروه‌ها" : "پیام‌ها"}</b></div></div>
+        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "groups" ? "گروه‌ها" : tab === "watch" ? "تماشای گروهی" : "پیام‌ها"}</b></div></div>
         <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{me.avatar}</div></div>
       </header>
       {!connected && <div className="conn-banner">اتصال قطع شد؛ در حال تلاش مجدد…</div>}
 
-      {tab === "groups" ? (groups.length
+      {tab === "watch" ? <WatchParty socket={socket} user={user} notify={showToast} /> : tab === "groups" ? (groups.length
         ? <section className="groups-page"><div className="groups-head"><h2>گروه‌های شما</h2><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></div>
             <div className="people-list">{groups.map(c => { const v = viewOf(c); return <button key={c.id} className="person-row" onClick={() => openConv(c.id)}><Avatar person={v} hideDot /><span className="person-info"><b>{v.name}</b><small>{v.handle} · {preview(c)}</small></span><span className="person-meta">{c.unread > 0 && <i>{fa(c.unread)}</i>}</span></button>; })}</div></section>
         : <section className="empty-groups"><div className="empty-icon"><Users size={30} /></div><h2>گروه‌های شما</h2><p>برای شروع، یک گروه جدید بساز و دوستانت رو دعوت کن.</p><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></section>)
