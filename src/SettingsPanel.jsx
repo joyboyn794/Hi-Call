@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   Settings, UserRound, Palette, Bell, Mic, ShieldCheck, Info, X,
-  Save, LogOut, Volume2, Play, Check, Monitor, Smartphone
+  Save, LogOut, Volume2, Play, Check, Monitor, Smartphone, SlidersHorizontal
 } from "lucide-react";
 
 const PREF_KEY = "hicall_settings_v1";
@@ -17,13 +17,15 @@ const sections = [
   { id: "appearance", label: "ظاهر برنامه", icon: Palette },
   { id: "notifications", label: "اعلان‌ها", icon: Bell },
   { id: "devices", label: "صدا و دستگاه‌ها", icon: Volume2 },
+  { id: "chat", label: "تجربه گفتگو", icon: SlidersHorizontal },
   { id: "privacy", label: "حریم خصوصی", icon: ShieldCheck },
   { id: "about", label: "درباره Hi-Call", icon: Info },
 ];
 
 function readPrefs() {
-  try { return { accent: "violet", ...JSON.parse(localStorage.getItem(PREF_KEY) || "{}") }; }
-  catch { return { accent: "violet" }; }
+  const defaults = { accent: "violet", compact: false, reducedMotion: false, messageNotifications: true, callSound: true, fontScale: "normal" };
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem(PREF_KEY) || "{}") }; }
+  catch { return defaults; }
 }
 
 export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveName, onLogout, onClose }) {
@@ -39,6 +41,9 @@ export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveNam
     document.documentElement.style.setProperty("--hc-blue", accent.color);
     document.documentElement.style.setProperty("--hc-blue-bright", accent.color);
     document.documentElement.style.setProperty("--settings-accent", accent.color);
+    document.documentElement.dataset.hcCompact = String(!!prefs.compact);
+    document.documentElement.dataset.hcReducedMotion = String(!!prefs.reducedMotion);
+    document.documentElement.dataset.hcFontScale = prefs.fontScale || "normal";
     try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* storage unavailable */ }
   }, [prefs]);
 
@@ -154,6 +159,34 @@ export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveNam
             <div className="settings-card device-card"><div className="settings-device-icon"><Volume2 size={19} /></div><div><b>بلندگو / هدفون</b><span>پخش صدای آزمایشی کوتاه</span></div><button onClick={testSpeaker}><Play size={14} /> تست صدا</button></div>
             {deviceStatus && <div className="settings-note" role="status">{deviceStatus}</div>}
             <p className="settings-hint"><Smartphone size={15} /> تماس‌ها از دستگاه‌های پیش‌فرض انتخاب‌شده در تنظیمات مرورگر و سیستم استفاده می‌کنند.</p>
+          </>}
+
+
+          {section === "chat" && <>
+            <div className="settings-title-row"><div><h2>تجربه گفتگو</h2><p>رفتار اعلان‌ها و چیدمان محیط گفتگو را مطابق سلیقه‌ات تنظیم کن.</p></div><SlidersHorizontal size={22} /></div>
+            <div className="settings-card settings-preference">
+              <div><b>اعلان پیام‌های جدید</b><span>وقتی پیام تازه‌ای دریافت می‌کنی، اعلان دسکتاپ نمایش داده شود.</span></div>
+              <button type="button" role="switch" aria-checked={!!prefs.messageNotifications} className={prefs.messageNotifications ? "settings-switch on" : "settings-switch"} onClick={() => updatePref("messageNotifications", !prefs.messageNotifications)}><i /></button>
+            </div>
+            <div className="settings-card settings-preference">
+              <div><b>صدای تماس ورودی</b><span>هنگام دریافت تماس، زنگ هشدار پخش شود.</span></div>
+              <button type="button" role="switch" aria-checked={!!prefs.callSound} className={prefs.callSound ? "settings-switch on" : "settings-switch"} onClick={() => updatePref("callSound", !prefs.callSound)}><i /></button>
+            </div>
+            <div className="settings-card settings-preference">
+              <div><b>چیدمان فشرده</b><span>فاصله ردیف‌ها و بخش‌های گفتگو کمتر می‌شود.</span></div>
+              <button type="button" role="switch" aria-checked={!!prefs.compact} className={prefs.compact ? "settings-switch on" : "settings-switch"} onClick={() => updatePref("compact", !prefs.compact)}><i /></button>
+            </div>
+            <div className="settings-card settings-preference">
+              <div><b>کاهش انیمیشن‌ها</b><span>حرکت‌ها و جلوه‌های متحرک رابط کاربری محدود می‌شوند.</span></div>
+              <button type="button" role="switch" aria-checked={!!prefs.reducedMotion} className={prefs.reducedMotion ? "settings-switch on" : "settings-switch"} onClick={() => updatePref("reducedMotion", !prefs.reducedMotion)}><i /></button>
+            </div>
+            <div className="settings-card">
+              <h3>اندازه نوشته‌ها</h3><p>خوانایی متن‌ها را در رابط کاربری تغییر بده.</p>
+              <div className="settings-accent-list">
+                {[{id:"small",label:"کوچک"},{id:"normal",label:"معمولی"},{id:"large",label:"بزرگ"}].map(x => <button key={x.id} className={(prefs.fontScale || "normal") === x.id ? "selected" : ""} onClick={() => updatePref("fontScale", x.id)}>{x.label}{(prefs.fontScale || "normal") === x.id && <Check size={15} />}</button>)}
+              </div>
+            </div>
+            <div className="settings-note">میانبر جست‌وجو در برنامه: <b dir="ltr">Ctrl + K</b></div>
           </>}
 
           {section === "privacy" && <>
