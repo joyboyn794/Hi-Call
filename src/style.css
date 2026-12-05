@@ -220,3 +220,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Settings-driven accent color: keep the selected palette consistent across the app. */
+.main-nav button.selected{background:color-mix(in srgb,var(--hc-blue) 19%,#172b49);border-color:color-mix(in srgb,var(--hc-blue) 42%,#172b49);box-shadow:inset 3px 0 0 var(--hc-blue),0 6px 20px #0002}
+.searchbox:focus-within,.composer:focus-within{border-color:var(--hc-blue)}
+.searchbox:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--hc-blue) 12%,transparent)}
+.composer:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--hc-blue) 12%,transparent),0 8px 28px #0002}
+.send-btn,.primary-btn,.call-bar button.on{background:var(--hc-blue);border-color:var(--hc-blue);color:#071326}
+.send-btn:hover,.primary-btn:hover{filter:brightness(1.12)}
+.attach-btn{background:color-mix(in srgb,var(--hc-blue) 18%,#1b2c45);color:var(--hc-blue-bright)}
+.load-older:focus-visible,.profile-actions button:focus-visible{outline-color:var(--hc-blue)}
+html[data-hc-font-scale="small"] .settings-window{font-size:.92em}
+html[data-hc-font-scale="large"] .settings-window{font-size:1.08em}
