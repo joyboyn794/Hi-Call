@@ -77,7 +77,7 @@ export default function WatchParty({ socket, user, notify }) {
     setUrl(next);
     socket?.send({ t: "watch-sync", room, action: "load", url: next });
   }
-  function command(action, seconds) { socket?.send({ t: "watch-sync", room, action, seconds }); }
+  function command(action, seconds) { const func = action === "play" ? "playVideo" : action === "pause" ? "pauseVideo" : action === "seek" ? "seekTo" : ""; if (func && playerRef.current && playerRef.current.contentWindow) playerRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: action === "seek" ? [seconds || 0, true] : [] }), "*"); socket?.send({ t: "watch-sync", room, action, seconds }); }
   function sendChat(e) {
     e.preventDefault();
     const text = chatText.trim();
