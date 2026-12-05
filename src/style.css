@@ -220,3 +220,31 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* ===== Watch Party / Hi-Call Cinema ===== */
+.watch-page{flex:1;min-height:0;overflow:auto;padding:30px;direction:rtl;background:radial-gradient(ellipse at 80% 0%,#202b43 0,transparent 38%),#101318}
+.watch-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:24px}
+.watch-eyebrow{display:flex;align-items:center;gap:7px;color:#8ea9e1;font-size:10px;letter-spacing:1.5px}
+.watch-heading h1{font-size:25px;margin:8px 0 4px}.watch-heading p{color:#8b929f;font-size:12px;margin:0}
+.watch-share,.watch-controls button{display:flex;align-items:center;gap:8px;background:#202a3d;color:#c6d7fa;border:1px solid #34445f;border-radius:10px;padding:10px 14px;font-size:11px}
+.watch-entry{max-width:560px;margin:7vh auto;background:linear-gradient(145deg,#1a2231,#171b23);border:1px solid #303b50;border-radius:22px;padding:38px 28px;text-align:center;box-shadow:0 25px 80px #0005}
+.watch-entry-icon{width:68px;height:68px;margin:0 auto 15px;border-radius:20px;background:#293955;color:#a9c5f7;display:grid;place-items:center}
+.watch-entry h2{font-size:20px;margin:0 0 8px}.watch-entry p{font-size:12px;color:#8e97a7;line-height:2;margin:0 0 22px}
+.watch-join{display:flex;gap:8px;max-width:390px;margin:22px auto 0}.watch-join input,.watch-url-form input,.watch-chat-form input{min-width:0;flex:1;background:#11151c;border:1px solid #303846;color:#e8edf7;border-radius:10px;padding:10px 12px;font:inherit;font-size:11px;outline:0}
+.watch-join input:focus,.watch-url-form input:focus,.watch-chat-form input:focus{border-color:#6e8fcf}
+.watch-layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:15px;min-height:480px}
+.watch-main,.watch-chat{min-width:0;background:#171c25;border:1px solid #2b3443;border-radius:16px;overflow:hidden}
+.watch-roombar{height:48px;display:flex;align-items:center;gap:18px;padding:0 15px;border-bottom:1px solid #2a3341;color:#9aa6b8;font-size:10px}
+.watch-roombar span{display:flex;align-items:center;gap:6px}.watch-roombar b{margin-right:auto;color:#b8c8e5;font-weight:500}
+.watch-roombar i{width:7px;height:7px;border-radius:50%;background:#b68a52}.watch-roombar i.watch-online{background:#5bd49a;box-shadow:0 0 0 4px #5bd49a20}
+.watch-player{aspect-ratio:16/9;background:#07090d;display:grid;place-items:center;max-height:68vh}
+.watch-player iframe{width:100%;height:100%;border:0}.watch-placeholder{display:grid;justify-items:center;gap:12px;color:#65738b}.watch-placeholder b{font-size:15px;color:#c0cbe0}.watch-placeholder span{font-size:11px}
+.watch-url-form{display:flex;align-items:center;gap:9px;padding:13px;border-bottom:1px solid #2a3341;color:#8da9df}.watch-url-form .primary-btn{white-space:nowrap}
+.watch-controls{display:flex;align-items:center;gap:8px;padding:11px 13px}.watch-controls button{padding:8px 12px}.watch-controls span{font-size:9px;color:#778296;line-height:1.8;margin-right:auto}
+.watch-chat{display:flex;flex-direction:column;min-height:480px}.watch-chat-head{display:flex;justify-content:space-between;align-items:center;padding:16px;border-bottom:1px solid #2a3341}.watch-chat-head b{font-size:12px}.watch-chat-head span{font-size:10px;color:#8d9bb0}
+.watch-members{display:flex;flex-wrap:wrap;gap:6px;padding:10px 13px;border-bottom:1px solid #2a3341}.watch-members span{background:#242f42;color:#b9c9e8;padding:5px 8px;border-radius:20px;font-size:9px}
+.watch-chat-list{flex:1;min-height:180px;max-height:360px;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.watch-chat-message{display:grid;gap:3px;font-size:11px}.watch-chat-message b{color:#91ade5;font-size:10px}.watch-chat-message span{color:#d6dce7;overflow-wrap:anywhere}
+.watch-chat-form{display:flex;gap:7px;padding:11px;border-top:1px solid #2a3341}.watch-chat-form button{width:38px;flex-shrink:0;border-radius:10px;background:#6f8fce;color:#101722;display:grid;place-items:center}
+@media(max-width:900px){.watch-layout{grid-template-columns:1fr}.watch-chat{min-height:330px}.watch-chat-list{max-height:220px}}
+@media(max-width:700px){.watch-page{padding:18px 12px}.watch-heading h1{font-size:21px}.watch-entry{padding:28px 16px;margin:4vh auto}.watch-roombar{gap:9px;padding:0 9px;font-size:9px}.watch-roombar b{font-size:9px}.watch-url-form{flex-wrap:wrap}.watch-url-form input{min-width:100%;order:2}.watch-url-form .primary-btn{order:3}.watch-controls{flex-wrap:wrap}.watch-controls span{min-width:100%;order:3}}
