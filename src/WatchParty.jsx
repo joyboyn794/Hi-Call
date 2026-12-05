@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Link2, Play, Pause, Users, Send, Film, LogIn, Plus } from "lucide-react";
 import { randomCode } from "./api.js";
 
@@ -19,6 +19,7 @@ function embedUrl(raw) {
 }
 
 export default function WatchParty({ socket, user, notify }) {
+  const playerRef = useRef(null);
   const [room, setRoom] = useState(() => location.hash.match(/#\\/watch\\/([a-z0-9]{6,32})/)?.[1] || "");
   const [roomInput, setRoomInput] = useState("");
   const [url, setUrl] = useState("");
@@ -44,7 +45,7 @@ export default function WatchParty({ socket, user, notify }) {
       if (ev.t === "watch-member" && ev.room === room) setMembers(ev.members || []);
       if (ev.t === "watch-sync" && ev.room === room && ev.by !== user.id) {
         if (ev.url) { setUrl(ev.url); setDraftUrl(ev.url); }
-        if (ev.action === "play" || ev.action === "pause" || ev.action === "seek") notify("فرمان همگام‌سازی دریافت شد؛ اگر پلیر میزبان اجازه دهد، پخش هماهنگ می‌شود.");
+        if (ev.action === "play" || ev.action === "pause" || ev.action === "seek") if (playerRef.current && playerRef.current.contentWindow) { const func = ev.action === "play" ? "playVideo" : ev.action === "pause" ? "pauseVideo" : ev.action === "seek" ? "seekTo" : ""; if (func) playerRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: ev.action === "seek" ? [ev.seconds || 0, true] : [] }), "*"); }
       }
       if (ev.t === "watch-chat" && ev.room === room) setMessages(list => [...list.slice(-79), ev.message]);
       if (ev.t === "watch-error" && ev.room === room) notify(ev.message || "ورود به اتاق ممکن نشد.");
@@ -96,7 +97,7 @@ export default function WatchParty({ socket, user, notify }) {
     </div> : <div className="watch-layout">
       <div className="watch-main">
         <div className="watch-roombar"><span><i className={connected ? "watch-online" : ""}/>{connected ? "متصل به اتاق" : "در حال اتصال"}</span><span><Users size={15}/> {members.length} نفر</span><b>کد اتاق: {room}</b></div>
-        <div className="watch-player">{embed ? <iframe key={embed} src={embed} title="پخش گروهی Hi-Call" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/> : <div className="watch-placeholder"><Film size={42}/><b>سالن آماده است</b><span>لینک ویدیوی یوتیوب یا آپارات را وارد کن.</span></div>}</div>
+        <div className="watch-player">{embed ? <iframe ref={playerRef} key={embed} src={embed} title="پخش گروهی Hi-Call" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/> : <div className="watch-placeholder"><Film size={42}/><b>سالن آماده است</b><span>لینک ویدیوی یوتیوب یا آپارات را وارد کن.</span></div>}</div>
         <form className="watch-url-form" onSubmit={setVideo}><Link2 size={18}/><input value={draftUrl} onChange={e=>setDraftUrl(e.target.value)} placeholder="لینک ویدیوی YouTube یا Aparat"/><button className="primary-btn"><Play size={15}/> پخش برای همه</button></form>
         <div className="watch-controls"><button onClick={()=>command("play")}><Play size={15}/> پخش</button><button onClick={()=>command("pause")}><Pause size={15}/> توقف</button><span>کنترل‌های داخل پلیر برای همه دستگاه‌ها یکسان نیستند؛ همگام‌سازی کامل به API میزبان بستگی دارد.</span></div>
       </div>
