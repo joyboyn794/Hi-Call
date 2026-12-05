@@ -78,6 +78,15 @@ export default function App() {
 function Main({ user, setUser, onLogout }) {
   // Restore saved preferences when the main app mounts, not only while SettingsPanel is open.
   useEffect(() => {
+    const syncChatPrefs = () => {
+      const defaults = { sendOnEnter: true, showTimestamps: true, autoScroll: true };
+      try { setChatPrefs({ ...defaults, ...JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}") }); }
+      catch { setChatPrefs(defaults); }
+    };
+    window.addEventListener("hicall-settings-changed", syncChatPrefs);
+    return () => window.removeEventListener("hicall-settings-changed", syncChatPrefs);
+  }, []);
+  useEffect(() => {
     const applySettings = () => {
       const defaults = { accent: "violet", compact: false, reducedMotion: false, fontScale: "normal" };
       let prefs = defaults;
@@ -109,6 +118,11 @@ function Main({ user, setUser, onLogout }) {
   const [tab, setTab] = useState("messages");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
+  const [chatPrefs, setChatPrefs] = useState(() => {
+    const defaults = { sendOnEnter: true, showTimestamps: true, autoScroll: true };
+    try { return { ...defaults, ...JSON.parse(localStorage.getItem("hicall_settings_v1") || "{}") }; }
+    catch { return defaults; }
+  });
   const [modal, setModal] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -228,7 +242,7 @@ function Main({ user, setUser, onLogout }) {
 
   /* scrolling */
   const lastId = thread.list.length ? thread.list[thread.list.length - 1].id : 0;
-  useEffect(() => { const el = messagesRef.current; if (el) el.scrollTop = el.scrollHeight; }, [lastId, activeId, tab, thread.loaded]);
+  useEffect(() => { const el = messagesRef.current; if (el && chatPrefs.autoScroll) el.scrollTop = el.scrollHeight; }, [lastId, activeId, tab, thread.loaded, chatPrefs.autoScroll]);
   useLayoutEffect(() => {
     const el = messagesRef.current;
     if (el && prevHeight.current != null) { el.scrollTop = el.scrollHeight - prevHeight.current; prevHeight.current = null; }
@@ -392,7 +406,7 @@ function Main({ user, setUser, onLogout }) {
                         : <a className="file-chip" href={fileUrl(m.file.id)} target="_blank" rel="noreferrer"><FileText size={20} /><span><b>{m.file.name}</b><small>{sizeText(m.file.size)}</small></span></a>)}
                       {m.text}
                     </div>
-                    <span className="message-time">{fmtTime(m.createdAt)} {mine ? (seen ? "✓✓" : "✓") : ""}</span>
+                    {chatPrefs.showTimestamps && <span className="message-time">{fmtTime(m.createdAt)} {mine ? (seen ? "✓✓" : "✓") : ""}</span>}
                   </div>
                 </div>
               </React.Fragment>;
@@ -401,7 +415,7 @@ function Main({ user, setUser, onLogout }) {
           <form className="composer" onSubmit={sendMessage}>
             <input type="file" ref={fileRef} hidden onChange={upload} />
             <button type="button" className="attach-btn" onClick={() => fileRef.current.click()}><Plus size={21} /></button>
-            <input value={message} onChange={onType} placeholder={`برای ${sel.name} پیام بنویس...`} />
+            <input value={message} onChange={onType} onKeyDown={e => { if (e.key === "Enter" && !chatPrefs.sendOnEnter) e.preventDefault(); }} placeholder={`برای ${sel.name} پیام بنویس...`} />
             <div className="emoji-wrap"><button type="button" className="composer-icon" onClick={() => setEmojiOpen(o => !o)}><Smile size={19} /></button>
               {emojiOpen && <div className="emoji-pop">{EMOJIS.map(e => <button type="button" key={e} onClick={() => setMessage(m => m + e)}>{e}</button>)}</div>}</div>
             <button type="button" className="composer-icon" onClick={() => fileRef.current.click()}><Paperclip size={18} /></button>
