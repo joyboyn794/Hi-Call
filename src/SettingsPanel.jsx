@@ -75,12 +75,13 @@ export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveNam
     } finally { setBusy(false); }
   }
 
-  function testSpeaker() {
+  async function testSpeaker() {
+    let ctx;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) throw new Error("unsupported");
-      const ctx = new AudioCtx();
-      if (ctx.state === "suspended") ctx.resume();
+      ctx = new AudioCtx();
+      if (ctx.state === "suspended") await ctx.resume();
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
       oscillator.type = "sine";
@@ -91,7 +92,10 @@ export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveNam
       oscillator.stop(ctx.currentTime + 0.35);
       oscillator.onended = () => ctx.close();
       setDeviceStatus("صدای آزمایشی پخش شد. اگر چیزی نشنیدی خروجی صدای ویندوز را بررسی کن.");
-    } catch { setDeviceStatus("امکان پخش صدای آزمایشی وجود ندارد."); }
+    } catch {
+      if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
+      setDeviceStatus("امکان پخش صدای آزمایشی وجود ندارد.");
+    }
   }
 
   const permissionLabel = permission === "granted" ? "فعال" : permission === "denied" ? "مسدود شده در مرورگر" : permission === "unsupported" ? "پشتیبانی نمی‌شود" : "هنوز فعال نشده";
