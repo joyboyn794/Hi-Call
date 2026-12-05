@@ -232,3 +232,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
 .load-older:focus-visible,.profile-actions button:focus-visible{outline-color:var(--hc-blue)}
 html[data-hc-font-scale="small"] .settings-window{font-size:.92em}
 html[data-hc-font-scale="large"] .settings-window{font-size:1.08em}
+
+/* Remove the colored outline around the top search field. */
+.searchbox{border-color:transparent!important;box-shadow:none!important;outline:0!important}
+.searchbox:focus-within{border-color:transparent!important;box-shadow:none!important;outline:0!important}
