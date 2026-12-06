@@ -5,7 +5,7 @@ import {
   Video as VideoIcon, Paperclip, Smile, Send, MoreHorizontal, Image as ImageIcon,
   ChevronDown, Headphones, ShieldCheck, Copy, X, Menu, CircleHelp, LogOut, FileText, PhoneOff, Check
 } from "lucide-react";
-import { api, getToken, setToken, Socket, fileUrl, randomCode, meetLink } from "./api.js";
+import { api, getToken, setToken, Socket, fileUrl, apiAssetUrl, randomCode, meetLink } from "./api.js";
 import Auth from "./Auth.jsx";
 import Call from "./Call.jsx";
 import WatchParty from "./WatchParty.jsx";
@@ -30,7 +30,7 @@ const activity = c => (c.lastMessage ? c.lastMessage.createdAt : c.createdAt);
 const preview = c => !c.lastMessage ? "گفتگو را شروع کنید" : c.lastMessage.file && !c.lastMessage.text ? "📎 " + c.lastMessage.file.name : c.lastMessage.text;
 
 function Avatar({ person, small = false, hideDot = false }) {
-  const src = person.avatarUrl ? person.avatarUrl + "?t=" + encodeURIComponent(getToken()) : "";
+  const src = person.avatarUrl ? apiAssetUrl(person.avatarUrl) + "?t=" + encodeURIComponent(getToken()) : "";
   return <div className={`avatar ${person.color || "blue"} ${small ? "small" : ""} ${src ? "has-photo" : ""}`}>{src ? <img src={src} alt="" /> : person.avatar}{!hideDot && <i className={person.online ? "online" : ""} />}</div>;
 }
 
@@ -381,7 +381,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
     <main className="main-area">
       <header className="topbar">
         <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "طویله نادر" : tab === "watch" ? "ببین و برین" : tab === "videos" ? "گالری Porn" : "پیام‌ها"}</b></div></div>
-        <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{user.avatarUrl ? <img src={user.avatarUrl + "?t=" + encodeURIComponent(getToken())} alt="" /> : me.avatar}</div></div>
+        <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{user.avatarUrl ? <img src={apiAssetUrl(user.avatarUrl) + "?t=" + encodeURIComponent(getToken())} alt="" /> : me.avatar}</div></div>
       </header>
       {!connected && <div className="conn-banner">اتصال قطع شد؛ در حال تلاش مجدد…</div>}
 
