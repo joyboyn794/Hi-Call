@@ -14,7 +14,7 @@ db.pragma("foreign_keys = ON");
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-  pass TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER, avatar_stored TEXT
+  pass TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER, avatar_stored TEXT, avatar_mime TEXT
 );
 CREATE TABLE IF NOT EXISTS convs(
   id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT, dm_key TEXT UNIQUE,
@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 // Upgrade existing local databases without deleting user data.
 const userColumns = db.prepare("PRAGMA table_info(users)").all().map(column => column.name);
 if (!userColumns.includes("avatar_stored")) db.exec("ALTER TABLE users ADD COLUMN avatar_stored TEXT");
+if (!userColumns.includes("avatar_mime")) db.exec("ALTER TABLE users ADD COLUMN avatar_mime TEXT");
 
 export function jwtSecret() {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
