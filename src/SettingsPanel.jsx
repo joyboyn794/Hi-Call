@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
+import { getToken } from "./api.js";
 import {
   Settings, UserRound, Palette, Bell, Mic, ShieldCheck, Info, X,
-  Save, LogOut, Volume2, Play, Check, Monitor, Smartphone, SlidersHorizontal
+  Save, LogOut, Volume2, Play, Check, Monitor, Smartphone, SlidersHorizontal, Camera
 } from "lucide-react";
 
 const PREF_KEY = "hicall_settings_v1";
@@ -28,7 +29,7 @@ function readPrefs() {
   catch { return defaults; }
 }
 
-export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveName, onLogout, onClose }) {
+export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveName, onLogout, onClose, avatarRef, onUploadAvatar, onRemoveAvatar }) {
   const [section, setSection] = useState("account");
   const [prefs, setPrefs] = useState(readPrefs);
   const [permission, setPermission] = useState(() => ("Notification" in window ? Notification.permission : "unsupported"));
@@ -126,8 +127,16 @@ export default function SettingsPanel({ user, nameDraft, setNameDraft, onSaveNam
           {section === "account" && <>
             <div className="settings-title-row"><div><h2>حساب کاربری</h2><p>اطلاعات نمایشی حساب خود را مدیریت کن.</p></div><UserRound size={22} /></div>
             <div className="settings-card account-card">
-              <div className="settings-avatar">{(user.name || "?").slice(0, 1)}</div>
+              <div className="settings-avatar">{user.avatarUrl ? <img src={user.avatarUrl + "?t=" + encodeURIComponent(getToken())} alt="" /> : (user.name || "?").slice(0, 1)}</div>
               <div><b>{user.name}</b><span dir="ltr">@{user.username}</span><small>حساب فعال Hi-Call</small></div>
+            </div>
+            <div className="settings-card settings-profile-photo">
+              <input ref={avatarRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={onUploadAvatar} />
+              <div className="settings-profile-photo-copy"><Camera size={18} /><div><b>عکس پروفایل</b><span>عکس دلخواهت را انتخاب کن تا برای دوستانت نمایش داده شود. حداکثر ۵ مگابایت.</span></div></div>
+              <div className="settings-profile-photo-actions">
+                <button type="button" onClick={() => avatarRef?.current?.click()}>انتخاب عکس</button>
+                {user.avatarUrl && <button type="button" className="remove-photo" onClick={onRemoveAvatar}>حذف عکس</button>}
+              </div>
             </div>
             <div className="settings-field-group">
               <label htmlFor="settings-display-name">نام نمایشی</label>
