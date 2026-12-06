@@ -28,7 +28,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -44,6 +43,26 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Add Android permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permissions = [
+              "android.permission.INTERNET",
+              "android.permission.CAMERA",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.ACCESS_NETWORK_STATE",
+          ]
+          for permission in permissions:
+              line = f'    <uses-permission android:name="{permission}" />\\n'
+              if permission not in content:
+                  content = content.replace("    <application", line + "    <application", 1)
+          manifest.write_text(content)
+          PY
 
       - name: Sync Capacitor
         run: npx cap sync android
