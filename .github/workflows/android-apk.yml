@@ -58,7 +58,7 @@ jobs:
               "android.permission.ACCESS_NETWORK_STATE",
           ]
           for permission in permissions:
-              line = f'    <uses-permission android:name="{permission}" />\\n'
+              line = f'    <uses-permission android:name="{permission}" />\n'
               if permission not in content:
                   content = content.replace("    <application", line + "    <application", 1)
           manifest.write_text(content)
