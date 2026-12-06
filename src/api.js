@@ -1,4 +1,18 @@
 const TK = "hicall_token";
+
+// Set VITE_API_URL when building a client that must connect to a separately hosted
+// Hi-Call server. Leave it empty for the existing same-origin/local setup.
+export const API_BASE_URL = String(import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+const apiUrl = path => API_BASE_URL ? API_BASE_URL + "/api" + path : "/api" + path;
+const socketUrl = token => {
+  const base = new URL(API_BASE_URL || location.origin);
+  base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
+  base.pathname = "/ws";
+  base.search = "?token=" + encodeURIComponent(token);
+  base.hash = "";
+  return base.toString();
+};
+
 export const getToken = () => { try { return localStorage.getItem(TK) || ""; } catch { return ""; } };
 export const setToken = t => { try { t ? localStorage.setItem(TK, t) : localStorage.removeItem(TK); } catch { /* storage blocked */ } };
 
@@ -9,7 +23,8 @@ export async function api(path, { method = "GET", body, raw, query } = {}) {
   if (body && !raw) headers["Content-Type"] = "application/json";
   let res;
   try {
-    res = await fetch("/api" + path + (query ? "?" + new URLSearchParams(query) : ""), {
+    const url = apiUrl(path) + (query ? "?" + new URLSearchParams(query) : "");
+    res = await fetch(url, {
       method, headers, body: raw ? body : body ? JSON.stringify(body) : undefined,
     });
   } catch { throw new Error("اتصال به سرور برقرار نشد."); }
@@ -22,7 +37,7 @@ export async function api(path, { method = "GET", body, raw, query } = {}) {
   return data;
 }
 
-export const fileUrl = id => `/api/files/${id}?t=${encodeURIComponent(getToken())}`;
+export const fileUrl = id => apiUrl("/files/" + id) + "?t=" + encodeURIComponent(getToken());
 
 // WebSocket with automatic reconnect. Emits {t:"_open"}, {t:"_close"} and {t:"_unauthorized"} besides server events.
 export class Socket {
@@ -32,8 +47,7 @@ export class Socket {
   }
   connect() {
     if (this.closed) return;
-    const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(this.token)}`);
+    const ws = new WebSocket(socketUrl(this.token));
     this.ws = ws;
     ws.onopen = () => { this.tries = 0; this.emit({ t: "_open" }); };
     ws.onmessage = e => { try { this.emit(JSON.parse(e.data)); } catch { /* ignore */ } };
