@@ -37,7 +37,7 @@ export async function api(path, { method = "GET", body, raw, query } = {}) {
   return data;
 }
 
-export const fileUrl = id => apiUrl("/files/" + id) + "?t=" + encodeURIComponent(getToken());
+export const apiAssetUrl = path => /^https?:\\/\\//i.test(String(path || "")) ? path : (API_BASE_URL ? API_BASE_URL + (String(path || "").startsWith("/") ? path : "/" + path) : path);\nexport const fileUrl = id => apiAssetUrl("/api/files/" + id) + "?t=" + encodeURIComponent(getToken());
 
 // WebSocket with automatic reconnect. Emits {t:"_open"}, {t:"_close"} and {t:"_unauthorized"} besides server events.
 export class Socket {
