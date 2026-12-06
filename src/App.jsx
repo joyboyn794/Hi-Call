@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Plus, MessageCircle, Users, Video, Film, Settings, Bell, Phone,
-  Video as VideoIcon, Paperclip, Smile, Send, MoreHorizontal,
+  Video as VideoIcon, Paperclip, Smile, Send, MoreHorizontal, Image as ImageIcon,
   ChevronDown, Headphones, ShieldCheck, Copy, X, Menu, CircleHelp, LogOut, FileText, PhoneOff, Check
 } from "lucide-react";
 import { api, getToken, setToken, Socket, fileUrl, randomCode, meetLink } from "./api.js";
@@ -27,7 +27,8 @@ const activity = c => (c.lastMessage ? c.lastMessage.createdAt : c.createdAt);
 const preview = c => !c.lastMessage ? "گفتگو را شروع کنید" : c.lastMessage.file && !c.lastMessage.text ? "📎 " + c.lastMessage.file.name : c.lastMessage.text;
 
 function Avatar({ person, small = false, hideDot = false }) {
-  return <div className={`avatar ${person.color} ${small ? "small" : ""}`}>{person.avatar}{!hideDot && <i className={person.online ? "online" : ""} />}</div>;
+  const src = person.avatarUrl ? person.avatarUrl + "?t=" + encodeURIComponent(getToken()) : "";
+  return <div className={`avatar ${person.color || "blue"} ${small ? "small" : ""} ${src ? "has-photo" : ""}`}>{src ? <img src={src} alt="" /> : person.avatar}{!hideDot && <i className={person.online ? "online" : ""} />}</div>;
 }
 
 function useRing(active) {
@@ -79,9 +80,10 @@ function Main({ user, setUser, onLogout }) {
   const [groupTitle, setGroupTitle] = useState("");
   const [groupSel, setGroupSel] = useState([]);
   const [nameDraft, setNameDraft] = useState(user.name);
+  const [chatBackground, setChatBackground] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const messagesRef = useRef(null), searchRef = useRef(null), fileRef = useRef(null);
+  const messagesRef = useRef(null), searchRef = useRef(null), fileRef = useRef(null), avatarRef = useRef(null), chatBgRef = useRef(null);
   const prevHeight = useRef(null), lastTyping = useRef(0);
   const live = useRef({});
   live.current = { activeId, tab, call, convs };
@@ -93,7 +95,7 @@ function Main({ user, setUser, onLogout }) {
     if (!c) return null;
     if (c.type === "dm") {
       const o = c.members.find(m => m.id !== user.id) || c.members[0];
-      return { name: o.name, handle: "@" + o.username, color: COLORS[o.id % 4], avatar: o.name.slice(0, 1), online: o.online, lastSeen: o.lastSeen, group: false };
+      return { name: o.name, handle: "@" + o.username, color: COLORS[o.id % 4], avatar: o.name.slice(0, 1), avatarUrl: o.avatarUrl, online: o.online, lastSeen: o.lastSeen, group: false };
     }
     return { name: c.title, handle: fa(c.members.length) + " عضو", color: COLORS[c.id % 4], avatar: c.title.slice(0, 1), online: false, group: true };
   };
@@ -106,6 +108,12 @@ function Main({ user, setUser, onLogout }) {
   const totalUnread = convs.reduce((n, c) => n + c.unread, 0);
   const typingNow = active ? Object.entries(typing[active.id] || {}).filter(([, t]) => Date.now() - t < 4000).map(([id]) => active.members.find(m => m.id === Number(id))).filter(Boolean) : [];
   const groups = sorted.filter(c => c.type === "group");
+
+  useEffect(() => {
+    if (!activeId) { setChatBackground(""); return; }
+    try { setChatBackground(localStorage.getItem(`hicall_chat_bg_${user.id}_${activeId}`) || ""); }
+    catch { setChatBackground(""); }
+  }, [activeId, user.id]);
 
   /* ----- socket + initial load ----- */
   useEffect(() => {
@@ -258,6 +266,48 @@ function Main({ user, setUser, onLogout }) {
     try { const d = await api("/me", { method: "PATCH", body: { name: nameDraft } }); setUser(d.user); showToast("ذخیره شد."); }
     catch (err) { showToast(err.message); }
   }
+  async function uploadAvatar(e) {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) return showToast("فرمت عکس باید JPG، PNG، WEBP یا GIF باشد.");
+    if (f.size > 5 * 1024 * 1024) return showToast("حجم عکس پروفایل حداکثر ۵ مگابایت است.");
+    try {
+      const d = await api("/me/avatar", { method: "POST", raw: true, body: f, query: { mime: f.type } });
+      setUser(d.user);
+      const refreshed = await api("/conversations");
+      setConvs(refreshed.conversations);
+      showToast("عکس پروفایل ذخیره شد.");
+    } catch (err) { showToast(err.message); }
+  }
+  async function removeAvatar() {
+    try {
+      const d = await api("/me/avatar", { method: "DELETE" });
+      setUser(d.user);
+      const refreshed = await api("/conversations");
+      setConvs(refreshed.conversations);
+      showToast("عکس پروفایل حذف شد.");
+    } catch (err) { showToast(err.message); }
+  }
+  function chooseChatBackground(e) {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) return showToast("یک عکس JPG، PNG، WEBP یا GIF انتخاب کن.");
+    if (f.size > 4 * 1024 * 1024) return showToast("حجم پس‌زمینه حداکثر ۴ مگابایت است.");
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        localStorage.setItem(`hicall_chat_bg_${user.id}_${activeId}`, reader.result);
+        setChatBackground(reader.result);
+        showToast("پس‌زمینه این گفتگو تغییر کرد.");
+      } catch { showToast("فضای ذخیره مرورگر کافی نیست؛ عکس کوچک‌تری انتخاب کن."); }
+    };
+    reader.readAsDataURL(f);
+  }
+  function resetChatBackground() {
+    try { localStorage.removeItem(`hicall_chat_bg_${user.id}_${activeId}`); } catch {}
+    setChatBackground("");
+    showToast("پس‌زمینه به حالت پیش‌فرض برگشت.");
+  }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); }
     catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t); }
@@ -306,7 +356,7 @@ function Main({ user, setUser, onLogout }) {
         {loadedConvs && !convs.length && <div className="side-empty">هنوز گفتگویی نداری.<br />با «+» یک دوست پیدا کن.</div>}
       </div>
       <div className="sidebar-bottom">
-        <div className="user-card"><div className="avatar me">{me.avatar}<i className={connected ? "online" : ""} /></div><span><b>{user.name}</b><small>{connected ? "آنلاین" : "در حال اتصال…"}</small></span><button className="icon-btn" onClick={() => openModal("more")}><MoreHorizontal size={19} /></button></div>
+        <div className="user-card"><Avatar person={{ ...me, color: "me", avatarUrl: user.avatarUrl, online: connected }} /><span><b>{user.name}</b><small>{connected ? "آنلاین" : "در حال اتصال…"}</small></span><button className="icon-btn" onClick={() => openModal("more")}><MoreHorizontal size={19} /></button></div>
         <div className="bottom-links"><button onClick={() => { setNameDraft(user.name); openModal("settings"); }}><Settings size={16} /> تنظیمات</button><button onClick={() => openModal("help")}><CircleHelp size={16} /> راهنما</button></div>
       </div>
     </aside>
@@ -314,7 +364,7 @@ function Main({ user, setUser, onLogout }) {
     <main className="main-area">
       <header className="topbar">
         <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "طویله نادر" : tab === "watch" ? "ببین و برین" : tab === "videos" ? "گالری Porn" : "پیام‌ها"}</b></div></div>
-        <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{me.avatar}</div></div>
+        <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{user.avatarUrl ? <img src={user.avatarUrl + "?t=" + encodeURIComponent(getToken())} alt="" /> : me.avatar}</div></div>
       </header>
       {!connected && <div className="conn-banner">اتصال قطع شد؛ در حال تلاش مجدد…</div>}
 
@@ -349,9 +399,9 @@ function Main({ user, setUser, onLogout }) {
         <section className="chat-panel">
           <div className="chat-header">
             <div className="chat-person"><Avatar person={sel} hideDot={sel.group} /><div><h2>{sel.name}</h2><span>{typingNow.length ? <>در حال نوشتن…</> : sel.group ? sel.handle : <><i className={sel.online ? "status-dot" : ""} />{sel.online ? "آنلاین" : lastSeenText(sel.lastSeen)}</>}</span></div></div>
-            <div className="chat-tools"><button className="tool-btn" title="تماس صوتی" onClick={() => startCall(false)}><Phone size={18} /></button><button className="tool-btn" title="تماس تصویری" onClick={() => startCall(true)}><VideoIcon size={19} /></button><button className="tool-btn" title="اطلاعات" onClick={() => openModal("info")}><MoreHorizontal size={20} /></button></div>
+            <div className="chat-tools"><button className="tool-btn" title="تغییر پس‌زمینه گفتگو" onClick={() => chatBgRef.current?.click()}><ImageIcon size={18} /></button><input ref={chatBgRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={chooseChatBackground} /><button className="tool-btn" title="تماس صوتی" onClick={() => startCall(false)}><Phone size={18} /></button><button className="tool-btn" title="تماس تصویری" onClick={() => startCall(true)}><VideoIcon size={19} /></button><button className="tool-btn" title="اطلاعات" onClick={() => openModal("info")}><MoreHorizontal size={20} /></button></div>
           </div>
-          <div className="messages" ref={messagesRef}>
+          <div className={`messages ${chatBackground ? "has-chat-background" : ""}`} ref={messagesRef} style={chatBackground ? { backgroundImage: `linear-gradient(rgba(7,12,22,.72),rgba(7,12,22,.78)),url("${chatBackground}")` } : undefined}>
             {thread.hasMore && <button className="load-older" onClick={loadOlder}>پیام‌های قبلی</button>}
             {!thread.loaded && <div className="msg-empty">…</div>}
             {thread.loaded && !thread.list.length && <div className="msg-empty">هنوز پیامی نیست. سلام کن 👋</div>}
@@ -362,7 +412,7 @@ function Main({ user, setUser, onLogout }) {
               return <React.Fragment key={m.id}>
                 {showDay && <div className="date-divider"><span>{dayLabel(m.createdAt)}</span></div>}
                 <div className={`message-line ${mine ? "mine" : ""}`}>
-                  {!mine && <Avatar person={{ color: COLORS[sender.id % 4], avatar: sender.name.slice(0, 1) }} small />}
+                  {!mine && <Avatar person={{ color: COLORS[sender.id % 4], avatar: sender.name.slice(0, 1), avatarUrl: sender.avatarUrl }} small />}
                   <div className="bubble-wrap">
                     <div className="bubble">
                       {!mine && sel.group && <div className="sender-name">{sender.name}</div>}
@@ -392,7 +442,7 @@ function Main({ user, setUser, onLogout }) {
           <div className="detail-top"><span>اطلاعات گفتگو</span><button className="icon-btn" onClick={() => openModal("more")}><MoreHorizontal size={18} /></button></div>
           <div className="profile-block"><Avatar person={sel} hideDot={sel.group} /><h3>{sel.name}</h3><span>{sel.handle}</span><div className="profile-actions"><button onClick={() => startCall(false)}><Phone size={16} /></button><button onClick={() => startCall(true)}><Video size={16} /></button><button onClick={() => searchRef.current && searchRef.current.focus()}><Search size={16} /></button></div></div>
           {sel.group
-            ? <div className="detail-section"><div className="detail-title">اعضا <span>{fa(active.members.length)}</span></div><div className="member-list">{active.members.map(m => <div key={m.id} className="member-row"><Avatar person={{ color: COLORS[m.id % 4], avatar: m.name.slice(0, 1), online: m.online }} small /><span><b>{m.name}{m.id === user.id ? " (تو)" : ""}</b><small>@{m.username}</small></span>{m.online && <i className="status-dot" />}</div>)}</div></div>
+            ? <div className="detail-section"><div className="detail-title">اعضا <span>{fa(active.members.length)}</span></div><div className="member-list">{active.members.map(m => <div key={m.id} className="member-row"><Avatar person={{ color: COLORS[m.id % 4], avatar: m.name.slice(0, 1), avatarUrl: m.avatarUrl, online: m.online }} small /><span><b>{m.name}{m.id === user.id ? " (تو)" : ""}</b><small>@{m.username}</small></span>{m.online && <i className="status-dot" />}</div>)}</div></div>
             : <div className="detail-section"><div className="detail-title">وضعیت</div><div className="status-card"><span className="green-pulse" /><div><b>{sel.online ? "آنلاین" : "آفلاین"}</b><small>{sel.online ? "در دسترس برای گفتگو" : "بعداً دوباره سر بزن"}</small></div></div></div>}
           <div className="detail-section"><div className="detail-title">فایل‌های اشتراک‌گذاری‌شده <span>{fa(files.length)}</span></div>
             {files.length ? <div className="file-list">{files.slice(0, 6).map(f => <a key={f.id} href={fileUrl(f.id)} target="_blank" rel="noreferrer"><FileText size={15} /><span>{f.name}</span></a>)}</div> : <div className="files-empty">هنوز فایلی ارسال نشده</div>}</div>
@@ -422,7 +472,8 @@ function Main({ user, setUser, onLogout }) {
             {userQuery.trim() && !userResults.length && <div className="files-empty">کاربری پیدا نشد</div>}</div>
           {modal === "newgroup" && <button className="primary-btn full" disabled={busy || !groupTitle.trim() || !groupSel.length} onClick={createGroup}>ساخت گروه</button>}</>}
         {modal === "settings" && <><div className="modal-symbol"><Settings size={25} /></div><h2>تنظیمات</h2><p dir="ltr">@{user.username}</p>
-          <input className="field" value={nameDraft} onChange={e => setNameDraft(e.target.value)} maxLength={30} placeholder="نام نمایشی" />
+          <div className="settings-avatar-row"><Avatar person={{ color: "blue", avatar: user.name.slice(0, 1), avatarUrl: user.avatarUrl }} /><div><b>عکس پروفایل</b><small>برای همه دوستان نمایش داده می‌شود · حداکثر ۵ مگابایت</small></div><input ref={avatarRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={uploadAvatar} /><button className="secondary-btn" onClick={() => avatarRef.current?.click()}>انتخاب عکس</button>{user.avatarUrl && <button className="danger-btn" onClick={removeAvatar}>حذف</button>}</div>
+           <input className="field" value={nameDraft} onChange={e => setNameDraft(e.target.value)} maxLength={30} placeholder="نام نمایشی" />
           <button className="primary-btn full" disabled={!nameDraft.trim() || nameDraft.trim() === user.name} onClick={saveName}>ذخیره نام</button>
           <button className="danger-btn full" onClick={onLogout}><LogOut size={16} /> خروج از حساب</button></>}
         {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌های اخیر» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «کوه خوری» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
