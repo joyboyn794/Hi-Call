@@ -5,7 +5,7 @@ import {
   Video as VideoIcon, Paperclip, Smile, Send, MoreHorizontal, Image as ImageIcon,
   ChevronDown, Headphones, ShieldCheck, Copy, X, Menu, CircleHelp, LogOut, FileText, PhoneOff, Check
 } from "lucide-react";
-import { api, getToken, setToken, Socket, fileUrl, apiAssetUrl, randomCode, meetLink } from "./api.js";
+import { api, getToken, setToken, Socket, fileUrl, apiAssetUrl, API_BASE_URL, randomCode, meetLink } from "./api.js";
 import Auth from "./Auth.jsx";
 import Call from "./Call.jsx";
 import WatchParty from "./WatchParty.jsx";
@@ -46,7 +46,7 @@ function useRing(active) {
 }
 
 export default function App() {
-  const nativeOffline = Capacitor.isNativePlatform();
+  // Android keeps its current local-only login unless a hosted API URL is configured at build time.\n  const nativeOffline = Capacitor.isNativePlatform() && !API_BASE_URL;
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
