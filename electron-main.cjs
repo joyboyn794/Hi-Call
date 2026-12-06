@@ -1,0 +1,111 @@
+const { app, BrowserWindow, session, shell } = require("electron");
+const { spawn } = require("node:child_process");
+const net = require("node:net");
+const path = require("node:path");
+
+const PORT = 3001;
+const DEV_URL = "http://127.0.0.1:5173";
+let mainWindow = null;
+let serverProcess = null;
+let quitting = false;
+
+function waitForPort(port, timeout = 30000) {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const attempt = () => {
+      const socket = net.createConnection({ host: "127.0.0.1", port });
+      socket.once("connect", () => { socket.destroy(); resolve(); });
+      socket.once("error", () => {
+        socket.destroy();
+        if (Date.now() - started > timeout) reject(new Error("Hi-Call server did not start."));
+        else setTimeout(attempt, 350);
+      });
+    };
+    attempt();
+  });
+}
+
+function startBackend() {
+  const serverEntry = app.isPackaged
+    ? path.join(process.resourcesPath, "app.asar.unpacked", "server", "index.js")
+    : path.join(app.getAppPath(), "server", "index.js");
+
+  const dataDir = path.join(app.getPath("userData"), "data");
+  serverProcess = spawn(process.execPath, [serverEntry], {
+    cwd: app.getAppPath(),
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: "1",
+      PORT: String(PORT),
+      DATA_DIR: dataDir
+    },
+    windowsHide: true,
+    stdio: "ignore"
+  });
+  serverProcess.on("error", error => console.error("Could not start Hi-Call backend:", error));
+  serverProcess.on("exit", code => {
+    if (!quitting && code !== 0) console.error("Hi-Call backend exited:", code);
+  });
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 980,
+    minHeight: 680,
+    title: "Hi-Call",
+    backgroundColor: "#101215",
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    const allowed = url.startsWith("http://127.0.0.1:3001/") ||
+      (!app.isPackaged && url.startsWith(DEV_URL + "/"));
+    if (!allowed) event.preventDefault();
+  });
+  mainWindow.on("closed", () => { mainWindow = null; });
+
+  const target = app.isPackaged ? "http://127.0.0.1:" + PORT : DEV_URL;
+  mainWindow.loadURL(target);
+}
+
+app.whenReady().then(async () => {
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(["media", "notifications", "clipboard-read", "clipboard-sanitized-write"].includes(permission));
+  });
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+    return ["media", "notifications", "clipboard-read", "clipboard-sanitized-write"].includes(permission);
+  });
+
+  app.setAppUserModelId("com.hicall.desktop");
+  startBackend();
+  try {
+    await waitForPort(PORT);
+    if (!app.isPackaged) await waitForPort(5173);
+    createWindow();
+  } catch (error) {
+    console.error(error);
+    app.quit();
+  }
+
+  app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+
+app.on("before-quit", () => {
+  quitting = true;
+  if (serverProcess && !serverProcess.killed) serverProcess.kill();
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
