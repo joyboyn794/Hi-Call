@@ -12,6 +12,7 @@ import { db, jwtSecret, UPLOAD_DIR } from "./db.js";
 const PORT = process.env.PORT || 3001;
 const SECRET = jwtSecret();
 const MAX_UPLOAD = 15 * 1024 * 1024;
+const MAX_VIDEO_UPLOAD = 200 * 1024 * 1024;
 const MAX_ROOM = 8; // WebRTC mesh: every peer connects to every other peer
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, "..", "dist");
@@ -203,8 +204,43 @@ app.post("/api/conversations/:id/upload", auth, express.raw({ type: () => true, 
   const m = addMessage(id, req.user.id, "", fid);
   res.json({ message: m });
 });
+
+/* ---------- shared friends-space video gallery ---------- */
+app.get("/api/community/videos", auth, (req, res) => {
+  const rows = db.prepare("SELECT v.id, v.uploader_id, v.name, v.mime, v.size, v.created_at, u.name uploader_name FROM community_videos v JOIN users u ON u.id=v.uploader_id ORDER BY v.created_at DESC LIMIT 100").all();
+  res.json({ videos: rows.map(v => ({ id: v.id, uploaderId: v.uploader_id, uploaderName: v.uploader_name, name: v.name, mime: v.mime, size: v.size, createdAt: v.created_at })) });
+});
+app.post("/api/community/videos/upload", auth, express.raw({ type: () => true, limit: MAX_VIDEO_UPLOAD }), (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "فایل ویدیو خالی است." });
+  const mime = String(req.query.mime || "").toLowerCase().slice(0, 100);
+  const allowed = new Set(["video/mp4", "video/webm", "video/quicktime", "video/ogg", "video/x-matroska"]);
+  if (!allowed.has(mime)) return res.status(415).json({ error: "فرمت مجاز: MP4، WebM، MOV، OGG یا MKV." });
+  const name = path.basename(String(req.query.name || "video")).slice(0, 120) || "video";
+  const stored = crypto.randomBytes(20).toString("hex");
+  fs.writeFileSync(path.join(UPLOAD_DIR, stored), req.body);
+  const id = db.prepare("INSERT INTO community_videos(uploader_id,name,mime,size,stored,created_at) VALUES(?,?,?,?,?,?)")
+    .run(req.user.id, name, mime, req.body.length, stored, now()).lastInsertRowid;
+  res.json({ video: { id, uploaderId: req.user.id, uploaderName: req.user.name, name, mime, size: req.body.length, createdAt: now() } });
+});
+app.delete("/api/community/videos/:id", auth, (req, res) => {
+  const video = db.prepare("SELECT * FROM community_videos WHERE id=?").get(Number(req.params.id));
+  if (!video) return res.status(404).json({ error: "ویدیو پیدا نشد." });
+  if (video.uploader_id !== req.user.id) return res.status(403).json({ error: "فقط آپلودکننده می‌تواند این ویدیو را حذف کند." });
+  db.prepare("DELETE FROM community_videos WHERE id=?").run(video.id);
+  fs.rmSync(path.join(UPLOAD_DIR, video.stored), { force: true });
+  res.json({ ok: true });
+});
+app.get("/api/community/videos/:id/file", auth, (req, res) => {
+  const video = db.prepare("SELECT * FROM community_videos WHERE id=?").get(Number(req.params.id));
+  if (!video) return res.status(404).end();
+  res.setHeader("Content-Type", video.mime);
+  res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(video.name)}`);
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  res.sendFile(path.join(UPLOAD_DIR, video.stored));
+});
+
 app.use((err, req, res, next) => {
-  if (err && err.type === "entity.too.large") return res.status(413).json({ error: "حجم فایل بیشتر از ۱۵ مگابایت است." });
+  if (err && err.type === "entity.too.large") return res.status(413).json({ error: "حجم فایل از سقف مجاز بیشتر است (ویدیو حداکثر ۲۰۰ مگابایت)." });
   console.error(err); res.status(500).json({ error: "خطای سرور" });
 });
 
