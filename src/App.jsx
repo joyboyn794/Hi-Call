@@ -482,7 +482,7 @@ function Main({ user, setUser, onLogout }) {
       </div>
     </div>}
 
-    {modal === "settings" && <SettingsPanel user={user} nameDraft={nameDraft} setNameDraft={setNameDraft} onSaveName={saveName} onLogout={onLogout} onClose={() => setModal("")} />}
+    {modal === "settings" && <SettingsPanel user={user} nameDraft={nameDraft} setNameDraft={setNameDraft} onSaveName={saveName} onLogout={onLogout} onClose={() => setModal("")} avatarRef={avatarRef} onUploadAvatar={uploadAvatar} onRemoveAvatar={removeAvatar} />}
 
     {call && <Call socket={socket} user={user} code={call.code} wantVideo={call.video} title={call.title} ice={ice} onLeave={leaveCall} />}
   </div>;
