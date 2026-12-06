@@ -6,12 +6,25 @@ const colors = ["mint", "purple", "orange", "blue"];
 
 function Tile({ stream, name, muted, video, label, mirror, id }) {
   const ref = useRef(null);
+  const audioRef = useRef(null);
   useEffect(() => {
     const el = ref.current;
-    if (el && el.srcObject !== (stream || null)) { el.srcObject = stream || null; el.play && el.play().catch(() => {}); }
+    if (el && el.srcObject !== (stream || null)) {
+      el.srcObject = stream || null;
+      el.play && el.play().catch(() => {});
+    }
+    const audio = audioRef.current;
+    if (audio && audio.srcObject !== (stream || null)) {
+      audio.srcObject = stream || null;
+      audio.play && audio.play().catch(() => {});
+    }
   }, [stream]);
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.muted = !!muted;
+  }, [muted]);
   return <div className="tile">
-    <video ref={ref} autoPlay playsInline muted={muted} className={(mirror ? "mirror " : "") + (video ? "" : "hidden")} />
+    <video ref={ref} autoPlay playsInline muted className={(mirror ? "mirror " : "") + (video ? "" : "hidden")} />
+    <audio ref={audioRef} autoPlay playsInline muted={!!muted} />
     {!video && <div className="tile-avatar"><div className={`avatar ${colors[(id || 0) % 4]}`}>{(name || "؟").slice(0, 1)}</div></div>}
     <div className="tile-name">{name}{label}</div>
   </div>;
