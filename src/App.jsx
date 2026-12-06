@@ -334,7 +334,7 @@ function Main({ user, setUser, onLogout }) {
             <span className="friends-card-action">ورود به تماشا <span>←</span></span>
           </button>
         </div>
-      </section> : tab === "watch" ? <WatchParty socket={socket} user={user} notify={showToast} /> : tab === "groups" ? (groups.length
+      </section> : tab === "watch" ? <WatchParty socket={socket} user={user} notify={showToast} ice={ice} /> : tab === "groups" ? (groups.length
         ? <section className="groups-page"><div className="groups-head"><h2>طویله نادری شما</h2><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></div>
             <div className="people-list">{groups.map(c => { const v = viewOf(c); return <button key={c.id} className="person-row" onClick={() => openConv(c.id)}><Avatar person={v} hideDot /><span className="person-info"><b>{v.name}</b><small>{v.handle} · {preview(c)}</small></span><span className="person-meta">{c.unread > 0 && <i>{fa(c.unread)}</i>}</span></button>; })}</div></section>
         : <section className="empty-groups"><div className="empty-icon"><Users size={30} /></div><h2>طویله نادری شما</h2><p>برای شروع، یک گروه جدید بساز و دوستانت رو دعوت کن.</p><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></section>)
