@@ -295,7 +295,6 @@ function Main({ user, setUser, onLogout }) {
       <nav className="main-nav">
         <button className={tab === "messages" ? "selected" : ""} onClick={() => setTab("messages")}><MessageCircle /> پیام‌ها {totalUnread > 0 && <span className="nav-count">{fa(totalUnread)}</span>}</button>
         <button className={tab === "groups" ? "selected" : ""} onClick={() => setTab("groups")}><Users /> گروه‌ها</button>
-        <button className={tab === "watch" ? "selected" : ""} onClick={() => setTab("watch")}><Video /> ببین و برین</button>
         <button onClick={createMeeting}><Video /> کوه خوری</button>
       </nav>
       <div className="section-head"><span>پیام‌های اخیر</span><button className="tiny-btn" onClick={() => openModal("newchat")}><Plus size={16} /></button></div>
