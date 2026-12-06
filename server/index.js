@@ -33,7 +33,17 @@ const allowedOrigins = new Set(configuredOrigins.length ? configuredOrigins : [
   "http://localhost",
   "capacitor://localhost"
 ]);
-const originAllowed = origin => !origin || allowedOrigins.has(origin);
+const originAllowed = (origin, requestHost) => {
+  if (!origin) return true;
+  if (allowedOrigins.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    const sameHost = parsed.host.toLowerCase() === String(requestHost || "").toLowerCase();
+    return sameHost && (parsed.protocol === "http:" || parsed.protocol === "https:");
+  } catch {
+    return false;
+  }
+};
 app.use((req, res, next) => {
   // CORS is required for API calls, not for same-site frontend assets.
   // Do not block index.html, JavaScript, CSS, fonts, or other static files
@@ -42,7 +52,7 @@ app.use((req, res, next) => {
   if (!isApiRequest) return next();
 
   const origin = req.headers.origin;
-  if (!originAllowed(origin)) return res.status(403).json({ error: "مبدأ اتصال مجاز نیست." });
+  if (!originAllowed(origin, req.get("host"))) return res.status(403).json({ error: "مبدأ اتصال مجاز نیست." });
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
@@ -324,7 +334,10 @@ if (fs.existsSync(DIST)) {
 
 /* ---------- realtime ---------- */
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024, verifyClient: ({ origin }, callback) => callback(originAllowed(origin), originAllowed(origin) ? 0 : 403, "origin not allowed") });
+const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024, verifyClient: ({ origin, req }, callback) => {
+    const allowed = originAllowed(origin, req.headers.host);
+    callback(allowed, allowed ? 0 : 403, "origin not allowed");
+  } });
 const sockets = new Map(); // userId -> Set<ws>
 const rooms = new Map();   // code -> Map<peerId, {ws, user}>
 const watchRooms = new Map(); // code -> lightweight synchronized viewing rooms
