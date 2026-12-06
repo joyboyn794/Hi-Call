@@ -296,7 +296,7 @@ function Main({ user, setUser, onLogout }) {
         <button className={tab === "messages" ? "selected" : ""} onClick={() => setTab("messages")}><MessageCircle /> پیام‌ها {totalUnread > 0 && <span className="nav-count">{fa(totalUnread)}</span>}</button>
         <button className={tab === "groups" ? "selected" : ""} onClick={() => setTab("groups")}><Users /> گروه‌ها</button>
         <button className={tab === "watch" ? "selected" : ""} onClick={() => setTab("watch")}><Video /> تماشای گروهی</button>
-        <button onClick={createMeeting}><Video /> جلسات و تماس‌ها</button>
+        <button onClick={createMeeting}><Video /> کوه خوری</button>
       </nav>
       <div className="section-head"><span>پیام‌های اخیر</span><button className="tiny-btn" onClick={() => openModal("newchat")}><Plus size={16} /></button></div>
       <div className="people-list">
@@ -331,7 +331,7 @@ function Main({ user, setUser, onLogout }) {
         <div className="friends-space-cards">
           <button className="friends-space-card watch-card" onClick={() => setTab("watch")}>
             <span className="friends-card-icon"><Film size={25} /></span>
-            <span className="friends-card-content"><b>جلسات و تماس‌ها</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
+            <span className="friends-card-content"><b>کوه خوری</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
             <span className="friends-card-action">ورود به تماشا <span>←</span></span>
           </button>
         </div>
@@ -420,7 +420,7 @@ function Main({ user, setUser, onLogout }) {
           <input className="field" value={nameDraft} onChange={e => setNameDraft(e.target.value)} maxLength={30} placeholder="نام نمایشی" />
           <button className="primary-btn full" disabled={!nameDraft.trim() || nameDraft.trim() === user.name} onClick={saveName}>ذخیره نام</button>
           <button className="danger-btn full" onClick={onLogout}><LogOut size={16} /> خروج از حساب</button></>}
-        {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌های اخیر» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «جلسات و تماس‌ها» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
+        {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌های اخیر» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «کوه خوری» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
         {modal === "notifications" && <><div className="modal-symbol"><Bell size={25} /></div><h2>اعلان‌ها</h2>
           <p>{!("Notification" in window) ? "مرورگر شما از اعلان پشتیبانی نمی‌کند." : Notification.permission === "granted" ? "اعلان پیام‌ها وقتی صفحه در پس‌زمینه است فعال است." : Notification.permission === "denied" ? "اعلان‌ها در مرورگر بسته شده‌اند؛ از تنظیمات سایت در مرورگر باز کن." : "برای دیدن پیام‌های جدید وقتی در تب دیگری هستی، اعلان را فعال کن."}</p>
           {"Notification" in window && Notification.permission === "default" && <button className="primary-btn full" onClick={() => Notification.requestPermission().then(() => setModal(""))}>فعال‌سازی اعلان</button>}</>}
