@@ -360,3 +360,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
 .video-gallery-empty p{font-size:11px;line-height:1.9;margin:0 0 6px}
 .video-gallery-actions .primary-btn:disabled{opacity:.6;cursor:wait}
 @media(max-width:600px){.video-gallery{padding:17px 12px}.video-gallery-head{align-items:flex-start;flex-direction:column}.video-gallery-actions{width:100%}.video-gallery-actions .primary-btn{flex:1;justify-content:center}}
+
+
+/* Custom profile photos and per-user chat wallpapers */
+.avatar.has-photo{overflow:hidden;background:#17263d}
+.avatar.has-photo>img{width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}
+.top-avatar{overflow:hidden;cursor:pointer}
+.top-avatar img{width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}
+.chat-tools{align-items:center}
+.messages.has-chat-background{background-size:cover;background-position:center;background-repeat:no-repeat;background-attachment:local;border-radius:13px;padding:14px 12px 25px}
+.messages.has-chat-background .date-divider span{background:#111a29d9;padding:5px 10px;border-radius:20px;color:#e3eaf6}
+.messages.has-chat-background .bubble{background:rgba(20,28,43,.94);border-color:#ffffff22;backdrop-filter:blur(8px);box-shadow:0 5px 18px #0003}
+.messages.has-chat-background .mine .bubble{background:rgba(35,52,83,.95);border-color:#7298d855}
+.settings-avatar-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;margin-bottom:12px;border-bottom:1px solid #2b3a51}
+.settings-avatar-row>.avatar{width:48px;height:48px;border-radius:15px;font-size:17px}
+.settings-avatar-row>div{display:grid;gap:4px;flex:1;min-width:110px}
+.settings-avatar-row>div b{font-size:11px;color:#eaf1fc}
+.settings-avatar-row>div small{font-size:9px;color:#8ea1bc;line-height:1.6}
+.settings-avatar-row .secondary-btn{padding:8px 11px;border:1px solid #354b6b;border-radius:9px;background:#1b2c45;color:#c9dcfa;font-size:10px}
+.settings-avatar-row .danger-btn{padding:8px 10px;border-radius:9px;font-size:10px}
