@@ -12,6 +12,9 @@ on:
       - "package.json"
       - "vite.config.js"
       - "capacitor.config.json"
+      - "server/**"
+      - ".env.example"
+      - "README.md"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -39,6 +42,8 @@ jobs:
         run: npm install --ignore-scripts
 
       - name: Build web app
+        env:
+          VITE_API_URL: ${{ vars.HICALL_API_URL }}
         run: npm run build
 
       - name: Generate Android project
