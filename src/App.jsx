@@ -295,7 +295,7 @@ function Main({ user, setUser, onLogout }) {
       <nav className="main-nav">
         <button className={tab === "messages" ? "selected" : ""} onClick={() => setTab("messages")}><MessageCircle /> پیام‌ها {totalUnread > 0 && <span className="nav-count">{fa(totalUnread)}</span>}</button>
         <button className={tab === "groups" ? "selected" : ""} onClick={() => setTab("groups")}><Users /> گروه‌ها</button>
-        <button className={tab === "watch" ? "selected" : ""} onClick={() => setTab("watch")}><Video /> تماشای گروهی</button>
+        <button className={tab === "watch" ? "selected" : ""} onClick={() => setTab("watch")}><Video /> ببین و برین</button>
         <button onClick={createMeeting}><Video /> کوه خوری</button>
       </nav>
       <div className="section-head"><span>پیام‌های اخیر</span><button className="tiny-btn" onClick={() => openModal("newchat")}><Plus size={16} /></button></div>
@@ -313,7 +313,7 @@ function Main({ user, setUser, onLogout }) {
 
     <main className="main-area">
       <header className="topbar">
-        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "گروه‌ها" : tab === "watch" ? "تماشای گروهی" : "پیام‌ها"}</b></div></div>
+        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "گروه‌ها" : tab === "watch" ? "ببین و برین" : "پیام‌ها"}</b></div></div>
         <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{me.avatar}</div></div>
       </header>
       {!connected && <div className="conn-banner">اتصال قطع شد؛ در حال تلاش مجدد…</div>}
@@ -331,7 +331,7 @@ function Main({ user, setUser, onLogout }) {
         <div className="friends-space-cards">
           <button className="friends-space-card watch-card" onClick={() => setTab("watch")}>
             <span className="friends-card-icon"><Film size={25} /></span>
-            <span className="friends-card-content"><b>تماشای گروهی</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
+            <span className="friends-card-content"><b>ببین و برین</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
             <span className="friends-card-action">ورود به تماشا <span>←</span></span>
           </button>
         </div>
