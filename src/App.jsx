@@ -331,7 +331,7 @@ function Main({ user, setUser, onLogout }) {
         <div className="friends-space-cards">
           <button className="friends-space-card watch-card" onClick={() => setTab("watch")}>
             <span className="friends-card-icon"><Film size={25} /></span>
-            <span className="friends-card-content"><b>کوه خوری</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
+            <span className="friends-card-content"><b>تماشای گروهی</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
             <span className="friends-card-action">ورود به تماشا <span>←</span></span>
           </button>
         </div>
