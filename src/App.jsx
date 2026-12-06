@@ -46,7 +46,8 @@ function useRing(active) {
 }
 
 export default function App() {
-  // Android keeps its current local-only login unless a hosted API URL is configured at build time.\n  const nativeOffline = Capacitor.isNativePlatform() && !API_BASE_URL;
+  // Android keeps its current local-only login unless a hosted API URL is configured at build time.
+  const nativeOffline = Capacitor.isNativePlatform() && !API_BASE_URL;
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
