@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Link2, Play, Pause, Users, Send, Film, LogIn, Plus } from "lucide-react";
 import { randomCode } from "./api.js";
+import Call from "./Call.jsx";
 
 function embedUrl(raw) {
   try {
@@ -42,7 +43,7 @@ function embedUrl(raw) {
   }
 }
 
-export default function WatchParty({ socket, user, notify }) {
+export default function WatchParty({ socket, user, notify, ice }) {
   const playerRef = useRef(null);
   const [room, setRoom] = useState(() => {
     const match = location.hash.match(/^#\/watch\/([a-z0-9]{6,32})$/);
@@ -56,6 +57,7 @@ export default function WatchParty({ socket, user, notify }) {
   const [chatText, setChatText] = useState("");
   const [connected, setConnected] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [voiceActive, setVoiceActive] = useState(false);
   const embed = useMemo(() => embedUrl(url), [url]);
   const supportsYoutubeControls = embed.includes("youtube-nocookie.com");
 
@@ -115,7 +117,7 @@ export default function WatchParty({ socket, user, notify }) {
   }
 
   return <section className="watch-page">
-    <div className="watch-heading"><div><div className="watch-eyebrow"><Film size={15}/> HI-CALL CINEMA</div><h1>تماشای گروهی</h1><p>فیلم را با دوستانت در یک اتاق مشترک تماشا کن.</p></div>
+    <div className="watch-heading"><div><div className="watch-eyebrow"><Film size={15}/> HI-CALL CINEMA</div><h1>ببین و برین</h1><p>فیلم را با دوستانت در یک اتاق مشترک تماشا کن.</p></div>
       {room && <button className="watch-share" onClick={shareLink}><Copy size={16}/>{copied ? "کپی شد" : "دعوت دوستان"}</button>}
     </div>
     {!room ? <div className="watch-entry">
@@ -129,7 +131,7 @@ export default function WatchParty({ socket, user, notify }) {
         <form className="watch-url-form" onSubmit={setVideo}><Link2 size={18}/><input value={draftUrl} onChange={e=>setDraftUrl(e.target.value)} placeholder="لینک ویدیوی YouTube یا Aparat"/><button className="primary-btn"><Play size={15}/> پخش برای همه</button></form>
         <div className="watch-controls"><button disabled={!supportsYoutubeControls} onClick={()=>command("play")}><Play size={15}/> پخش</button><button disabled={!supportsYoutubeControls} onClick={()=>command("pause")}><Pause size={15}/> توقف</button><label className="watch-select-label">سرعت <select disabled={!supportsYoutubeControls} defaultValue="1" onChange={e=>command("speed",Number(e.target.value))}><option value="0.5">۰٫۵×</option><option value="0.75">۰٫۷۵×</option><option value="1">۱×</option><option value="1.25">۱٫۲۵×</option><option value="1.5">۱٫۵×</option><option value="2">۲×</option></select></label><label className="watch-select-label">کیفیت <select disabled={!supportsYoutubeControls} defaultValue="default" onChange={e=>command("quality",e.target.value)}><option value="default">خودکار</option><option value="hd1080">1080p</option><option value="hd720">720p</option><option value="large">480p</option><option value="medium">360p</option></select></label><span>کنترل‌های داخل پلیر برای همه دستگاه‌ها یکسان نیستند؛ همگام‌سازی کامل به API میزبان بستگی دارد.</span></div>
       </div>
-      <aside className="watch-chat"><div className="watch-chat-head"><b>گفتگوی اتاق</b><span>{members.length} آنلاین</span></div><div className="watch-members">{members.map(m=><span key={m.id}>{m.name}</span>)}</div><div className="watch-chat-list">{messages.map((m,i)=><div className="watch-chat-message" key={m.id || i}><b>{m.name}</b><span>{m.text}</span></div>)}</div><form onSubmit={sendChat} className="watch-chat-form"><input value={chatText} onChange={e=>setChatText(e.target.value)} placeholder="پیام به دوستان..."/><button aria-label="ارسال"><Send size={17}/></button></form></aside>
+      <aside className="watch-chat"><div className="watch-chat-head"><b>گفتگوی اتاق</b><span>{members.length} آنلاین</span></div><div className="watch-members">{members.map(m=><span key={m.id}>{m.name}</span>)}</div><div className="watch-chat-list">{messages.map((m,i)=><div className="watch-chat-message" key={m.id || i}><b>{m.name}</b><span>{m.text}</span></div>)}</div><form onSubmit={sendChat} className="watch-chat-form"><input value={chatText} onChange={e=>setChatText(e.target.value)} placeholder="پیام به دوستان..."/><button aria-label="ارسال"><Send size={17}/></button></form><div className="watch-voice-area">{voiceActive ? <Call socket={socket} user={user} code={room} wantVideo={false} title="گفتگوی صوتی ببین و برین" ice={ice} embedded onLeave={()=>setVoiceActive(false)} /> : <button className="watch-voice-join" onClick={()=>setVoiceActive(true)}><span>🎙️</span> ورود به گفتگوی صوتی</button>}</div></aside>
     </div>}
   </section>;
 }
