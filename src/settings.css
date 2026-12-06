@@ -48,3 +48,16 @@ html[data-hc-reduced-motion="true"] *,html[data-hc-reduced-motion="true"] *::bef
 html[data-hc-font-scale="small"] .app-shell{font-size: .92em}
 html[data-hc-font-scale="large"] .app-shell{font-size: 1.08em}
 @media(max-width:720px){.settings-preference{padding:14px}.settings-preference span{max-width:245px}}
+
+.settings-avatar{overflow:hidden;flex-shrink:0}
+.settings-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.settings-profile-photo{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.settings-profile-photo-copy{display:flex;align-items:center;gap:11px;color:var(--settings-accent);min-width:0}
+.settings-profile-photo-copy>div{min-width:0}
+.settings-profile-photo-copy b,.settings-profile-photo-copy span{display:block}
+.settings-profile-photo-copy b{font-size:11px;color:#e3ecfa}
+.settings-profile-photo-copy span{font-size:9px;color:#8596ad;line-height:1.9;margin-top:4px}
+.settings-profile-photo-actions{display:flex;gap:7px;flex-shrink:0}
+.settings-profile-photo-actions button{padding:8px 11px;border:1px solid var(--settings-accent);border-radius:9px;background:color-mix(in srgb,var(--settings-accent) 15%,#101b2b);color:#e9e4ff;font-size:9px;white-space:nowrap}
+.settings-profile-photo-actions button.remove-photo{border-color:#744055;background:#482634;color:#ffc4d2}
+@media(max-width:520px){.settings-profile-photo{align-items:flex-start;flex-direction:column}.settings-profile-photo-actions{width:100%}}
