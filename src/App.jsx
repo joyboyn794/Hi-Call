@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { isNativePlatform } from "@capacitor/core";
 import {
   Search, Plus, MessageCircle, Users, Video, Film, Settings, Bell, Phone,
   Video as VideoIcon, Paperclip, Smile, Send, MoreHorizontal, Image as ImageIcon,
@@ -6,6 +7,7 @@ import {
 } from "lucide-react";
 import { api, getToken, setToken, Socket, fileUrl, randomCode, meetLink } from "./api.js";
 import Auth from "./Auth.jsx";
+import OfflineHome from "./OfflineHome.jsx";
 import Call from "./Call.jsx";
 import WatchParty from "./WatchParty.jsx";
 import VideoGallery from "./VideoGallery.jsx";
@@ -45,13 +47,26 @@ function useRing(active) {
 }
 
 export default function App() {
+  const nativeOffline = isNativePlatform();
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    if (nativeOffline) {
+      try {
+        const saved = localStorage.getItem("hicall_offline_session");
+        if (saved) setUser(JSON.parse(saved));
+      } catch { localStorage.removeItem("hicall_offline_session"); }
+      setReady(true);
+      return;
+    }
     if (!getToken()) { setReady(true); return; }
     api("/me").then(d => setUser(d.user)).catch(e => { if (e.status === 401) setToken(""); }).finally(() => setReady(true));
   }, []);
   if (!ready) return <div className="boot" />;
+  if (nativeOffline) {
+    if (!user) return <Auth offline onAuth={setUser} />;
+    return <OfflineHome user={user} onLogout={() => { localStorage.removeItem("hicall_offline_session"); setUser(null); }} />;
+  }
   if (!user) return <Auth onAuth={setUser} />;
   return <Main user={user} setUser={setUser} onLogout={() => { setToken(""); setUser(null); }} />;
 }
