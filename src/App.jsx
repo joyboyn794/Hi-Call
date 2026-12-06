@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { isNativePlatform } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
 import {
   Search, Plus, MessageCircle, Users, Video, Film, Settings, Bell, Phone,
   Video as VideoIcon, Paperclip, Smile, Send, MoreHorizontal, Image as ImageIcon,
@@ -47,7 +47,7 @@ function useRing(active) {
 }
 
 export default function App() {
-  const nativeOffline = isNativePlatform();
+  const nativeOffline = Capacitor.isNativePlatform();
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
