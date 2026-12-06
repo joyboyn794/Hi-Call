@@ -333,3 +333,30 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
  .watch-chat-list{min-height:140px;max-height:260px}
  .watch-controls span{max-width:none}
 }
+
+
+/* Shared video gallery in Friends Space */
+.friends-space-cards{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.video-gallery{direction:rtl;flex:1;min-height:0;overflow:auto;padding:clamp(18px,3vw,34px);background:radial-gradient(ellipse at 82% 0%,#1a3154 0,transparent 38%),#0b111c;color:#edf4ff}
+.video-gallery-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}
+.video-gallery-kicker{display:flex;align-items:center;gap:7px;color:#83b4ff;font-size:10px;letter-spacing:1px}
+.video-gallery-head h1{font-size:clamp(23px,2.5vw,31px);margin:9px 0 5px}
+.video-gallery-head p{font-size:12px;color:#94a5bd;margin:0}
+.video-gallery-actions{display:flex;align-items:center;gap:9px}
+.video-gallery-refresh,.video-gallery-delete{display:grid;place-items:center;width:39px;height:39px;border:1px solid #2b3b54;border-radius:11px;background:#151f30;color:#b9cbe3}
+.video-gallery-refresh:hover,.video-gallery-delete:hover{border-color:#5788c8;color:#fff}
+.video-gallery-note{padding:12px 15px;border:1px solid #293c59;border-radius:12px;background:#142239;color:#a8bdd8;font-size:11px;line-height:1.9;margin-bottom:20px}
+.video-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:16px}
+.video-gallery-card{overflow:hidden;border:1px solid #2a3b55;border-radius:15px;background:#121c2b;min-width:0}
+.video-gallery-card video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#05080e}
+.video-gallery-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px}
+.video-gallery-meta>div{display:grid;gap:6px;min-width:0}
+.video-gallery-meta b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.video-gallery-meta span{font-size:10px;color:#8fa2bd;line-height:1.8}
+.video-gallery-delete{flex-shrink:0;color:#e99a9a}
+.video-gallery-empty{min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;border:1px dashed #31445f;border-radius:17px;background:#111b2a;color:#9eb0c9;padding:25px}
+.video-gallery-empty>span{width:58px;height:58px;border-radius:17px;display:grid;place-items:center;background:#203d65;color:#a8cbff}
+.video-gallery-empty h2{font-size:16px;color:#edf4ff;margin:4px 0 0}
+.video-gallery-empty p{font-size:11px;line-height:1.9;margin:0 0 6px}
+.video-gallery-actions .primary-btn:disabled{opacity:.6;cursor:wait}
+@media(max-width:600px){.video-gallery{padding:17px 12px}.video-gallery-head{align-items:flex-start;flex-direction:column}.video-gallery-actions{width:100%}.video-gallery-actions .primary-btn{flex:1;justify-content:center}}
