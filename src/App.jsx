@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { api, getToken, setToken, Socket, fileUrl, randomCode, meetLink } from "./api.js";
 import Auth from "./Auth.jsx";
-import OfflineHome from "./OfflineHome.jsx";
 import Call from "./Call.jsx";
 import WatchParty from "./WatchParty.jsx";
 import VideoGallery from "./VideoGallery.jsx";
@@ -65,13 +64,13 @@ export default function App() {
   if (!ready) return <div className="boot" />;
   if (nativeOffline) {
     if (!user) return <Auth offline onAuth={setUser} />;
-    return <OfflineHome user={user} onLogout={() => { localStorage.removeItem("hicall_offline_session"); setUser(null); }} />;
+    return <Main user={user} setUser={setUser} offline onLogout={() => { localStorage.removeItem("hicall_offline_session"); setUser(null); }} />;
   }
   if (!user) return <Auth onAuth={setUser} />;
   return <Main user={user} setUser={setUser} onLogout={() => { setToken(""); setUser(null); }} />;
 }
 
-function Main({ user, setUser, onLogout }) {
+function Main({ user, setUser, onLogout, offline = false }) {
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
   const [ice, setIce] = useState([{ urls: "stun:stun.l.google.com:19302" }]);
@@ -134,6 +133,7 @@ function Main({ user, setUser, onLogout }) {
 
   /* ----- socket + initial load ----- */
   useEffect(() => {
+    if (offline) return;
     const s = new Socket(getToken());
     setSocket(s);
     const loadConvs = () => api("/conversations").then(d => { setConvs(d.conversations); setLoadedConvs(true); }).catch(() => {});
@@ -175,7 +175,7 @@ function Main({ user, setUser, onLogout }) {
     });
     return () => { off(); s.close(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [offline]);
 
   useEffect(() => { if (loadedConvs && live.current.activeId == null && sorted.length) setActiveId(sorted[0].id); }, [loadedConvs]); // eslint-disable-line
 
@@ -223,7 +223,7 @@ function Main({ user, setUser, onLogout }) {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
   useEffect(() => {
-    if (modal !== "newchat" && modal !== "newgroup") return;
+    if (offline || (modal !== "newchat" && modal !== "newgroup")) return;
     if (!userQuery.trim()) { setUserResults([]); return; }
     const id = setTimeout(() => api("/users", { query: { q: userQuery } }).then(d => setUserResults(d.users)).catch(() => {}), 250);
     return () => clearTimeout(id);
