@@ -313,7 +313,7 @@ function Main({ user, setUser, onLogout }) {
 
     <main className="main-area">
       <header className="topbar">
-        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "طویله نادر" : tab === "watch" ? "ببین و برین" : tab === "videos" ? "گالری ویدیوها" : "پیام‌ها"}</b></div></div>
+        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "طویله نادر" : tab === "watch" ? "ببین و برین" : tab === "videos" ? "گالری Porn" : "پیام‌ها"}</b></div></div>
         <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{me.avatar}</div></div>
       </header>
       {!connected && <div className="conn-banner">اتصال قطع شد؛ در حال تلاش مجدد…</div>}
@@ -336,7 +336,7 @@ function Main({ user, setUser, onLogout }) {
           </button>
           <button className="friends-space-card videos-card" onClick={() => setTab("videos")}>
             <span className="friends-card-icon"><VideoIcon size={25} /></span>
-            <span className="friends-card-content"><b>گالری ویدیوها</b><small>همه ویدیو آپلود کنن و ویدیوهای همدیگه رو ببینن.</small></span>
+            <span className="friends-card-content"><b>گالری Porn</b><small>همه ویدیو آپلود کنن و ویدیوهای همدیگه رو ببینن.</small></span>
             <span className="friends-card-action">ورود به گالری <span>←</span></span>
           </button>
         </div>
