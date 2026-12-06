@@ -20,6 +20,33 @@ const DIST = path.resolve(__dirname, "..", "dist");
 
 const app = express();
 app.disable("x-powered-by");
+
+// Explicit origin allowlist for hosted web clients and Capacitor mobile apps.
+// Set CORS_ORIGINS to comma-separated exact origins in production.
+const configuredOrigins = String(process.env.CORS_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+const allowedOrigins = new Set(configuredOrigins.length ? configuredOrigins : [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:3001",
+  "http://127.0.0.1:3001",
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost"
+]);
+const originAllowed = origin => !origin || allowedOrigins.has(origin);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (!originAllowed(origin)) return res.status(403).json({ error: "مبدأ اتصال مجاز نیست." });
+  if (origin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization,Content-Type");
+    res.setHeader("Access-Control-Max-Age", "600");
+  }
+  if (req.method === "OPTIONS") return res.status(204).end();
+  next();
+});
 app.use(express.json({ limit: "100kb" }));
 app.use((req, res, next) => { res.setHeader("X-Content-Type-Options", "nosniff"); next(); });
 
@@ -291,7 +318,7 @@ if (fs.existsSync(DIST)) {
 
 /* ---------- realtime ---------- */
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024 });
+const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024, verifyClient: ({ origin }, callback) => callback(originAllowed(origin), originAllowed(origin) ? 0 : 403, "origin not allowed") });
 const sockets = new Map(); // userId -> Set<ws>
 const rooms = new Map();   // code -> Map<peerId, {ws, user}>
 const watchRooms = new Map(); // code -> lightweight synchronized viewing rooms
