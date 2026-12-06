@@ -26,7 +26,7 @@ app.use((req, res, next) => { res.setHeader("X-Content-Type-Options", "nosniff")
 /* ---------- helpers ---------- */
 const now = () => Date.now();
 const q = {
-  userById: db.prepare("SELECT id, username, name, last_seen, avatar_stored FROM users WHERE id=?"),
+  userById: db.prepare("SELECT id, username, name, last_seen, avatar_stored, avatar_mime FROM users WHERE id=?"),
   userByName: db.prepare("SELECT * FROM users WHERE username=?"),
   members: db.prepare("SELECT m.user_id, m.last_read, u.username, u.name, u.last_seen, u.avatar_stored FROM members m JOIN users u ON u.id=m.user_id WHERE m.conv_id=?"),
   isMember: db.prepare("SELECT 1 FROM members WHERE conv_id=? AND user_id=?"),
@@ -130,13 +130,13 @@ app.post("/api/me/avatar", auth, express.raw({ type: () => true, limit: MAX_AVAT
   const stored = crypto.randomBytes(20).toString("hex");
   fs.writeFileSync(path.join(UPLOAD_DIR, stored), req.body);
   const old = req.user.avatar_stored;
-  db.prepare("UPDATE users SET avatar_stored=? WHERE id=?").run(stored, req.user.id);
+  db.prepare("UPDATE users SET avatar_stored=?, avatar_mime=? WHERE id=?").run(stored, mime, req.user.id);
   if (old) fs.rmSync(path.join(UPLOAD_DIR, old), { force: true });
   res.json({ user: userOut(q.userById.get(req.user.id)) });
 });
 app.delete("/api/me/avatar", auth, (req, res) => {
   const old = req.user.avatar_stored;
-  db.prepare("UPDATE users SET avatar_stored=NULL WHERE id=?").run(req.user.id);
+  db.prepare("UPDATE users SET avatar_stored=NULL, avatar_mime=NULL WHERE id=?").run(req.user.id);
   if (old) fs.rmSync(path.join(UPLOAD_DIR, old), { force: true });
   res.json({ user: userOut(q.userById.get(req.user.id)) });
 });
@@ -144,6 +144,7 @@ app.get("/api/avatars/:id", auth, (req, res) => {
   const target = q.userById.get(Number(req.params.id));
   if (!target || !target.avatar_stored) return res.status(404).end();
   res.setHeader("Cache-Control", "private, max-age=300");
+  res.setHeader("Content-Type", target.avatar_mime || "application/octet-stream");
   res.sendFile(path.join(UPLOAD_DIR, target.avatar_stored));
 });
 
