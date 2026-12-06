@@ -35,6 +35,8 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Build Windows installer
+        env:
+          VITE_API_URL: ${{ vars.HICALL_API_URL }}
         run: npm run build && npx electron-builder --win nsis --publish never
 
       - name: Upload Windows installer
