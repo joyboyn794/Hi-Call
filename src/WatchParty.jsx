@@ -35,7 +35,7 @@ function embedUrl(raw) {
     if (host === "youtu.be") {
       const id = u.pathname.split("/").filter(Boolean)[0];
       return id
-        ? "https://www.youtube-nocookie.com/embed/" + id +
+        ? "https://www.www.youtube.com/embed/" + id +
           "?enablejsapi=1&origin=" + encodeURIComponent(location.origin)
         : "";
     }
@@ -46,7 +46,7 @@ function embedUrl(raw) {
         (parts[0] === "embed" || parts[0] === "shorts" ? parts[1] : "");
 
       return id
-        ? "https://www.youtube-nocookie.com/embed/" + id +
+        ? "https://www.www.youtube.com/embed/" + id +
           "?enablejsapi=1&origin=" + encodeURIComponent(location.origin)
         : "";
     }
@@ -86,7 +86,7 @@ export default function WatchParty({ socket, user, notify, ice }) {
   const [copied, setCopied] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
   const embed = useMemo(() => embedUrl(url), [url]);
-  const supportsYoutubeControls = embed.includes("youtube-nocookie.com");
+  const supportsYoutubeControls = embed.includes("www.youtube.com");
 
   useEffect(() => {
     setPlayerReady(false);
@@ -98,7 +98,7 @@ export default function WatchParty({ socket, user, notify, ice }) {
     loadYouTubeApi().then(YT => {
       if (cancelled || !playerHostRef.current) return;
       instance = new YT.Player(playerHostRef.current, {
-        host: "https://www.youtube-nocookie.com",
+        host: "https://www.www.youtube.com",
         videoId: youtubeVideoId(embed),
         playerVars: { enablejsapi: 1, origin: location.origin, playsinline: 1, rel: 0 },
         events: {
@@ -131,7 +131,7 @@ export default function WatchParty({ socket, user, notify, ice }) {
   }
 
   function runPlayerCommand(action, value) {
-    if (playerRef.current && playerReady) applyPlayerCommand(playerRef.current, action, value);
+    if (playerRef.current) applyPlayerCommand(playerRef.current, action, value);
     else pendingCommandsRef.current.push({ action, value });
   }
 
