@@ -35,7 +35,7 @@ function embedUrl(raw) {
     if (host === "youtu.be") {
       const id = u.pathname.split("/").filter(Boolean)[0];
       return id
-        ? "https://www.www.youtube.com/embed/" + id +
+        ? "https://www.youtube.com/embed/" + id +
           "?enablejsapi=1&origin=" + encodeURIComponent(location.origin)
         : "";
     }
@@ -46,7 +46,7 @@ function embedUrl(raw) {
         (parts[0] === "embed" || parts[0] === "shorts" ? parts[1] : "");
 
       return id
-        ? "https://www.www.youtube.com/embed/" + id +
+        ? "https://www.youtube.com/embed/" + id +
           "?enablejsapi=1&origin=" + encodeURIComponent(location.origin)
         : "";
     }
@@ -98,7 +98,7 @@ export default function WatchParty({ socket, user, notify, ice }) {
     loadYouTubeApi().then(YT => {
       if (cancelled || !playerHostRef.current) return;
       instance = new YT.Player(playerHostRef.current, {
-        host: "https://www.www.youtube.com",
+        host: "https://www.youtube.com",
         videoId: youtubeVideoId(embed),
         playerVars: { enablejsapi: 1, origin: location.origin, playsinline: 1, rel: 0 },
         events: {
