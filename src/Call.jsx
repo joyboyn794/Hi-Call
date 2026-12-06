@@ -17,7 +17,7 @@ function Tile({ stream, name, muted, video, label, mirror, id }) {
   </div>;
 }
 
-export default function Call({ socket, user, code, wantVideo, title, ice, onLeave }) {
+export default function Call({ socket, user, code, wantVideo, title, ice, onLeave, embedded = false }) {
   const [peers, setPeers] = useState({});          // peerId -> {user, stream, state}
   const [mic, setMic] = useState(true);
   const [cam, setCam] = useState(false);
@@ -194,10 +194,10 @@ export default function Call({ socket, user, code, wantVideo, title, ice, onLeav
   const canScreen = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent);
   const n = ids.length + 1;
 
-  return <div className="call-overlay">
+  return <div className={`call-overlay${embedded ? " call-embedded" : ""}`}>
     <div className="call-top">
       <div><b>{title}</b><span><Users size={14} /> {(n).toLocaleString("fa-IR")} نفر · {mm}:{ss}</span></div>
-      <button className="call-copy" onClick={copy}><Copy size={15} /> {copied ? "کپی شد" : "کپی لینک جلسه"}</button>
+      {!embedded && <button className="call-copy" onClick={copy}><Copy size={15} /> {copied ? "کپی شد" : "کپی لینک جلسه"}</button>}
     </div>
     {error && <div className="call-error">{error}</div>}
     <div className={`call-grid n${Math.min(n, 9)}`}>
@@ -207,8 +207,8 @@ export default function Call({ socket, user, code, wantVideo, title, ice, onLeav
     {!ids.length && <div className="call-wait">منتظر پیوستن بقیه…</div>}
     <div className="call-bar">
       <button className={mic ? "" : "off"} onClick={toggleMic} title="میکروفون">{mic ? <Mic size={21} /> : <MicOff size={21} />}</button>
-      <button className={cam ? "" : "off"} onClick={toggleCam} title="دوربین">{cam ? <Video size={21} /> : <VideoOff size={21} />}</button>
-      {canScreen && <button className={screen ? "on" : ""} onClick={toggleScreen} title="اشتراک صفحه"><MonitorUp size={21} /></button>}
+      {!embedded && <><button className={cam ? "" : "off"} onClick={toggleCam} title="دوربین">{cam ? <Video size={21} /> : <VideoOff size={21} />}</button>
+      {canScreen && <button className={screen ? "on" : ""} onClick={toggleScreen} title="اشتراک صفحه"><MonitorUp size={21} /></button>}</>}
       <button className="hang" onClick={() => onLeave({ alone: !R.current.hadPeer })} title="پایان"><PhoneOff size={21} /></button>
     </div>
   </div>;
