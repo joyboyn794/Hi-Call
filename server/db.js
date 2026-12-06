@@ -35,6 +35,12 @@ CREATE TABLE IF NOT EXISTS files(
   id INTEGER PRIMARY KEY, conv_id INTEGER NOT NULL, uploader_id INTEGER NOT NULL,
   name TEXT NOT NULL, mime TEXT, size INTEGER, stored TEXT NOT NULL, created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS community_videos(
+  id INTEGER PRIMARY KEY, uploader_id INTEGER NOT NULL REFERENCES users(id),
+  name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL,
+  stored TEXT NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_community_videos_created ON community_videos(created_at DESC);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 `);
 
