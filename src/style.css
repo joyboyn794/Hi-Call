@@ -277,7 +277,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
 
 
 /* Watch party sizing and embedded voice chat */
-.watch-layout{grid-template-columns:minmax(0,1fr) minmax(285px,320px);align-items:start;min-height:0}
+.watch-layout{grid-template-columns:minmax(0,1fr) minmax(285px,320px);align-items:stretch;min-height:0}
 .watch-main{min-width:0}
 .watch-player{width:100%;aspect-ratio:16/9;max-height:min(58vh,620px);min-height:260px}
 .watch-chat{min-height:0;height:100%;max-height:calc(min(58vh,620px) + 160px)}
