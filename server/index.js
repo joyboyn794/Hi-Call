@@ -13,6 +13,7 @@ const PORT = process.env.PORT || 3001;
 const SECRET = jwtSecret();
 const MAX_UPLOAD = 15 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD = 200 * 1024 * 1024;
+const MAX_AVATAR_UPLOAD = 5 * 1024 * 1024;
 const MAX_ROOM = 8; // WebRTC mesh: every peer connects to every other peer
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, "..", "dist");
@@ -25,9 +26,9 @@ app.use((req, res, next) => { res.setHeader("X-Content-Type-Options", "nosniff")
 /* ---------- helpers ---------- */
 const now = () => Date.now();
 const q = {
-  userById: db.prepare("SELECT id, username, name, last_seen FROM users WHERE id=?"),
+  userById: db.prepare("SELECT id, username, name, last_seen, avatar_stored FROM users WHERE id=?"),
   userByName: db.prepare("SELECT * FROM users WHERE username=?"),
-  members: db.prepare("SELECT m.user_id, m.last_read, u.username, u.name, u.last_seen FROM members m JOIN users u ON u.id=m.user_id WHERE m.conv_id=?"),
+  members: db.prepare("SELECT m.user_id, m.last_read, u.username, u.name, u.last_seen, u.avatar_stored FROM members m JOIN users u ON u.id=m.user_id WHERE m.conv_id=?"),
   isMember: db.prepare("SELECT 1 FROM members WHERE conv_id=? AND user_id=?"),
   convsOf: db.prepare("SELECT c.* FROM convs c JOIN members m ON m.conv_id=c.id WHERE m.user_id=? ORDER BY c.id"),
   convById: db.prepare("SELECT * FROM convs WHERE id=?"),
@@ -46,7 +47,7 @@ function msgOut(r) {
 }
 function convOut(c, userId) {
   const members = q.members.all(c.id).map(m => ({
-    id: m.user_id, username: m.username, name: m.name, lastRead: m.last_read,
+    id: m.user_id, username: m.username, name: m.name, avatarUrl: m.avatar_stored ? `/api/avatars/${m.user_id}` : null, lastRead: m.last_read,
     online: isOnline(m.user_id), lastSeen: m.last_seen,
   }));
   const me = members.find(m => m.id === userId);
@@ -58,7 +59,7 @@ function convOut(c, userId) {
   };
 }
 const signToken = u => jwt.sign({ id: u.id }, SECRET, { expiresIn: "30d" });
-const userOut = u => ({ id: u.id, username: u.username, name: u.name });
+const userOut = u => ({ id: u.id, username: u.username, name: u.name, avatarUrl: u.avatar_stored ? `/api/avatars/${u.id}` : null });
 
 function auth(req, res, next) {
   const h = req.headers.authorization || "";
@@ -118,6 +119,32 @@ app.patch("/api/me", auth, (req, res) => {
   if (!name) return res.status(400).json({ error: "نام نمایشی را وارد کنید." });
   db.prepare("UPDATE users SET name=? WHERE id=?").run(name, req.user.id);
   res.json({ user: userOut(q.userById.get(req.user.id)) });
+});
+
+
+app.post("/api/me/avatar", auth, express.raw({ type: () => true, limit: MAX_AVATAR_UPLOAD }), (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "فایل تصویر خالی است." });
+  const mime = String(req.query.mime || "").toLowerCase();
+  const allowed = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+  if (!allowed.has(mime)) return res.status(415).json({ error: "فرمت عکس باید JPG، PNG، WEBP یا GIF باشد." });
+  const stored = crypto.randomBytes(20).toString("hex");
+  fs.writeFileSync(path.join(UPLOAD_DIR, stored), req.body);
+  const old = req.user.avatar_stored;
+  db.prepare("UPDATE users SET avatar_stored=? WHERE id=?").run(stored, req.user.id);
+  if (old) fs.rmSync(path.join(UPLOAD_DIR, old), { force: true });
+  res.json({ user: userOut(q.userById.get(req.user.id)) });
+});
+app.delete("/api/me/avatar", auth, (req, res) => {
+  const old = req.user.avatar_stored;
+  db.prepare("UPDATE users SET avatar_stored=NULL WHERE id=?").run(req.user.id);
+  if (old) fs.rmSync(path.join(UPLOAD_DIR, old), { force: true });
+  res.json({ user: userOut(q.userById.get(req.user.id)) });
+});
+app.get("/api/avatars/:id", auth, (req, res) => {
+  const target = q.userById.get(Number(req.params.id));
+  if (!target || !target.avatar_stored) return res.status(404).end();
+  res.setHeader("Cache-Control", "private, max-age=300");
+  res.sendFile(path.join(UPLOAD_DIR, target.avatar_stored));
 });
 
 app.get("/api/config", auth, (req, res) => {
