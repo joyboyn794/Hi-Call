@@ -88,8 +88,10 @@ app.whenReady().then(async () => {
   });
 
   app.setAppUserModelId("com.hicall.desktop");
-  startBackend();
   try {
+    // Development uses the already-running Node backend on port 3001.
+    // This keeps Electron and the browser on the same local database.
+    if (app.isPackaged) startBackend();
     await waitForPort(PORT);
     if (!app.isPackaged) await waitForPort(5173);
     createWindow();
