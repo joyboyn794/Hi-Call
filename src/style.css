@@ -308,3 +308,28 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
  .watch-player{min-height:190px;max-height:48vh}
  .call-overlay.call-embedded{height:180px;min-height:180px}
 }
+
+
+/* Fit the watch room into the available app viewport */
+.watch-page{display:flex;flex-direction:column;overflow:hidden;padding:clamp(14px,2vw,26px);height:100%;min-height:0}
+.watch-heading{flex-shrink:0;margin-bottom:clamp(12px,1.8vh,20px)}
+.watch-layout{flex:1;min-height:0;height:100%;grid-template-columns:minmax(0,1fr) minmax(270px,300px);gap:12px;overflow:hidden}
+.watch-main{display:flex;flex-direction:column;min-height:0;height:100%}
+.watch-roombar{flex:0 0 46px}
+.watch-player{flex:1 1 auto;min-height:0;max-height:none;aspect-ratio:auto;width:100%}
+.watch-url-form{flex:0 0 auto;padding:10px 12px}
+.watch-controls{flex:0 0 auto;min-height:48px;padding:8px 12px}
+.watch-controls span{max-width:34%;line-height:1.5}
+.watch-chat{height:100%;min-height:0;max-height:none;overflow:hidden}
+.watch-chat-list{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+.watch-voice-area{flex:0 0 auto}
+.watch-voice-area .call-overlay.call-embedded{height:170px;min-height:170px}
+@media(max-width:900px){
+ .watch-page{height:auto;min-height:0;overflow:auto}
+ .watch-layout{flex:none;height:auto;min-height:0;overflow:visible;grid-template-columns:1fr}
+ .watch-main{height:auto}
+ .watch-player{flex:none;aspect-ratio:16/9;min-height:190px;max-height:58vh}
+ .watch-chat{height:auto;min-height:330px;max-height:none}
+ .watch-chat-list{min-height:140px;max-height:260px}
+ .watch-controls span{max-width:none}
+}
