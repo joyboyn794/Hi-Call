@@ -26,7 +26,7 @@ export default function Call({ socket, user, code, wantVideo, title, ice, onLeav
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [secs, setSecs] = useState(0);
-  const R = useRef({ pcs: {}, mic: null, cam: null, screen: null, queued: {}, myId: null, joined: false, hadPeer: false, left: false });
+  const R = useRef({ pcs: {}, mic: null, cam: null, screen: null, queued: {}, myId: null, joined: false, hadPeer: false, left: false, generation: 0 });
 
   const stateNow = () => {
     const r = R.current;
@@ -112,15 +112,18 @@ export default function Call({ socket, user, code, wantVideo, title, ice, onLeav
 
   useEffect(() => {
     const r = R.current;
+    const generation = ++r.generation;
+    r.left = false;
     let off;
     (async () => {
       // 1) local media (mic first; camera only when requested). Failing is OK: you can still listen.
       try {
         const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        if (r.left || generation !== r.generation) { s.getTracks().forEach(t => t.stop()); return; }
         r.mic = s.getAudioTracks()[0];
       } catch { setError("دسترسی به میکروفون ممکن نشد؛ فقط می‌توانی بشنوی."); setMic(false); }
       if (wantVideo) await startCam(true);
-      if (r.left) return;
+      if (r.left || generation !== r.generation) { [r.mic, r.cam].forEach(t => t && t.stop()); return; }
       rebuildLocal();
       // 2) signalling
       off = socket.on(async ev => {
@@ -141,10 +144,13 @@ export default function Call({ socket, user, code, wantVideo, title, ice, onLeav
     })();
     const timer = setInterval(() => setSecs(s => s + 1), 1000);
     return () => {
-      r.left = true; clearInterval(timer); off && off();
-      socket.send({ t: "room-leave" });
-      closeAll();
-      [r.mic, r.cam, r.screen].forEach(t => t && t.stop());
+      clearInterval(timer); off && off();
+      if (generation === r.generation) {
+        r.left = true; r.generation++;
+        socket.send({ t: "room-leave" });
+        closeAll();
+        [r.mic, r.cam, r.screen].forEach(t => t && t.stop());
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
