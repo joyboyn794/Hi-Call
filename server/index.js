@@ -35,6 +35,12 @@ const allowedOrigins = new Set(configuredOrigins.length ? configuredOrigins : [
 ]);
 const originAllowed = origin => !origin || allowedOrigins.has(origin);
 app.use((req, res, next) => {
+  // CORS is required for API calls, not for same-site frontend assets.
+  // Do not block index.html, JavaScript, CSS, fonts, or other static files
+  // just because a browser sends an Origin that is not in the API allowlist.
+  const isApiRequest = req.path === "/api" || req.path.startsWith("/api/");
+  if (!isApiRequest) return next();
+
   const origin = req.headers.origin;
   if (!originAllowed(origin)) return res.status(403).json({ error: "مبدأ اتصال مجاز نیست." });
   if (origin) {
