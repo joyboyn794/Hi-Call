@@ -323,7 +323,7 @@ function Main({ user, setUser, onLogout }) {
           <div className="friends-space-copy">
             <span className="friends-space-kicker">HI-CALL · FRIENDS SPACE</span>
             <h1>فضای دوستانه</h1>
-            <p>اینجا با دوستات گفتگو کن، گروه بساز و کنار هم فیلم ببین.</p>
+            <p>اینجا کنار دوستات فیلم ببین و لحظه‌های خوبی بساز.</p>
           </div>
           <div className="friends-space-symbol"><Users size={42} /></div>
         </div>
@@ -333,16 +333,6 @@ function Main({ user, setUser, onLogout }) {
             <span className="friends-card-icon"><Film size={25} /></span>
             <span className="friends-card-content"><b>تماشای گروهی</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
             <span className="friends-card-action">ورود به تماشا <span>←</span></span>
-          </button>
-          <button className="friends-space-card" onClick={() => setTab("messages")}>
-            <span className="friends-card-icon"><MessageCircle size={25} /></span>
-            <span className="friends-card-content"><b>گفتگو با دوستان</b><small>پیام بده و از حال دوستانت باخبر شو.</small></span>
-            <span className="friends-card-action">رفتن به پیام‌ها <span>←</span></span>
-          </button>
-          <button className="friends-space-card" onClick={() => setTab("groups")}>
-            <span className="friends-card-icon"><Users size={25} /></span>
-            <span className="friends-card-content"><b>گروه‌های دوستان</b><small>یک گروه بساز و جمع دوستانت رو دور هم جمع کن.</small></span>
-            <span className="friends-card-action">دیدن گروه‌ها <span>←</span></span>
           </button>
         </div>
       </section> : tab === "watch" ? <WatchParty socket={socket} user={user} notify={showToast} /> : tab === "groups" ? (groups.length
