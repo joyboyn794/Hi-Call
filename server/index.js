@@ -485,6 +485,9 @@ app.post("/api/admin/licenses/:id/revoke", adminAuth, (req, res) => {
   const result = db.prepare("UPDATE licenses SET status='revoked',revoked_at=? WHERE id=? AND status='active'").run(now(), id);
   if (!result.changes) return res.status(404).json({ error: "مجوز فعال پیدا نشد." });
   adminLog(req.admin, "license.revoke", { licenseId: id }, req);
+  for (const peers of sockets.values()) {
+    for (const ws of peers) if (ws.user?.license_id === id) ws.close(4001, "license revoked");
+  }
   res.json({ ok: true });
 });
 app.get("/api/admin/logs", adminAuth, (req, res) => {
@@ -691,6 +694,7 @@ wss.on("connection", (ws, req) => {
 
 setInterval(() => {
   wss.clients.forEach(ws => {
+    if (ws.user?.license_id && !licenseIsValid(licenseState(ws.user.license_id))) return ws.close(4001, "license inactive");
     if (!ws.alive) return ws.terminate();
     ws.alive = false; ws.ping();
   });
