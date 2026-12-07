@@ -31,7 +31,7 @@ function startBackend() {
 
   const dataDir = path.join(app.getPath("userData"), "data");
   serverProcess = utilityProcess.fork(serverEntry, [], {
-    cwd: app.getAppPath(),
+    cwd: app.isPackaged ? path.dirname(serverEntry) : app.getAppPath(),
     env: {
       ...process.env,
       PORT: String(PORT),
