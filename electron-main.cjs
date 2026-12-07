@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, shell } = require("electron");
+const { app, BrowserWindow, session, shell, desktopCapturer, dialog } = require("electron");
 const { spawn } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
@@ -86,6 +86,47 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
     return ["media", "notifications", "clipboard-read", "clipboard-sanitized-write"].includes(permission);
   });
+
+  // Let the user choose exactly one display when sharing their screen.
+  session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
+    try {
+      const sources = await desktopCapturer.getSources({
+        types: ["screen"],
+        thumbnailSize: { width: 0, height: 0 },
+        fetchWindowIcons: false
+      });
+      if (!sources.length) {
+        callback({});
+        return;
+      }
+      if (sources.length === 1) {
+        callback({ video: sources[0] });
+        return;
+      }
+      const labels = sources.map((source, index) => {
+        const detail = source.name && source.name !== "Entire Screen" ? ` — ${source.name}` : "";
+        return `مانیتور ${index + 1}${detail}`;
+      });
+      const choice = await dialog.showMessageBox(mainWindow, {
+        type: "question",
+        title: "اشتراک‌گذاری صفحه",
+        message: "کدام مانیتور را می‌خواهی به اشتراک بگذاری؟",
+        buttons: [...labels, "لغو"],
+        cancelId: labels.length,
+        defaultId: 0,
+        noLink: true
+      });
+      if (choice.response < 0 || choice.response >= sources.length) {
+        callback({});
+        return;
+      }
+      callback({ video: sources[choice.response] });
+    } catch (error) {
+      console.error("Screen source selection failed:", error);
+      callback({});
+    }
+  });
+
 
   app.setAppUserModelId("com.hicall.desktop");
   try {

@@ -226,8 +226,8 @@ export default function Call({ socket, user, code, wantVideo, title, ice, onLeav
     {!ids.length && <div className="call-wait">منتظر پیوستن بقیه…</div>}
     <div className="call-bar">
       <button className={mic ? "" : "off"} onClick={toggleMic} title="میکروفون">{mic ? <Mic size={21} /> : <MicOff size={21} />}</button>
-      {!embedded && <><button className={cam ? "" : "off"} onClick={toggleCam} title="دوربین">{cam ? <Video size={21} /> : <VideoOff size={21} />}</button>
-      {canScreen && <button className={screen ? "on" : ""} onClick={toggleScreen} title="اشتراک صفحه"><MonitorUp size={21} /></button>}</>}
+      {!embedded && <button className={cam ? "" : "off"} onClick={toggleCam} title="دوربین">{cam ? <Video size={21} /> : <VideoOff size={21} />}</button>}
+      {canScreen && <button className={screen ? "on" : ""} onClick={toggleScreen} title="اشتراک صفحه"><MonitorUp size={21} /></button>}
       <button className="hang" onClick={() => onLeave({ alone: !R.current.hadPeer })} title="پایان"><PhoneOff size={21} /></button>
     </div>
   </div>;
