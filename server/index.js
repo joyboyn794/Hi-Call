@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
 import crypto from "node:crypto";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import bcrypt from "bcryptjs";
@@ -101,16 +102,17 @@ function convOut(c, userId) {
     unread: me ? q.unread.get(c.id, me.lastRead, userId).n : 0,
   };
 }
-const signToken = u => jwt.sign({ id: u.id }, SECRET, { expiresIn: "30d" });
+const signToken = u => jwt.sign({ id: u.id, role: "user" }, SECRET, { expiresIn: "30d" });
 const userOut = u => ({ id: u.id, username: u.username, name: u.name, avatarUrl: u.avatar_stored ? `/api/avatars/${u.id}` : null });
 
 function auth(req, res, next) {
   const h = req.headers.authorization || "";
   const token = h.startsWith("Bearer ") ? h.slice(7) : req.query.t;
   try {
-    const { id } = jwt.verify(token, SECRET);
-    const u = q.userById.get(id);
-    if (!u) throw new Error("no user");
+    const { id, role } = jwt.verify(token, SECRET);
+    if (role !== "user") throw new Error("wrong token type");
+    const u = db.prepare("SELECT id, username, name, last_seen, avatar_stored, avatar_mime, is_blocked FROM users WHERE id=?").get(id);
+    if (!u || u.is_blocked) throw new Error("no active user");
     req.user = u; next();
   } catch { res.status(401).json({ error: "نیاز به ورود دارید." }); }
 }
@@ -324,6 +326,118 @@ app.get("/api/files/:id", auth, (req, res) => {
   res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(f.name)}`);
   res.setHeader("Cache-Control", "private, max-age=86400");
   res.sendFile(path.join(UPLOAD_DIR, f.stored));
+});
+
+
+/* ---------- super-admin bootstrap and protected management API ---------- */
+const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || "").trim().toLowerCase();
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || "");
+if (ADMIN_USERNAME && ADMIN_PASSWORD && !db.prepare("SELECT id FROM admins LIMIT 1").get()) {
+  const adminHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
+  db.prepare("INSERT INTO admins(username,password_hash,created_at) VALUES(?,?,?)").run(ADMIN_USERNAME, adminHash, now());
+  console.log("Hi-Call: initial super-admin account created from environment.");
+}
+const adminByName = db.prepare("SELECT * FROM admins WHERE username=?");
+const adminToken = a => jwt.sign({ id: a.id, role: "admin" }, SECRET, { expiresIn: "8h" });
+function adminAuth(req, res, next) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  try {
+    const payload = jwt.verify(token, SECRET);
+    if (payload.role !== "admin") throw new Error("wrong role");
+    const admin = db.prepare("SELECT id,username,disabled FROM admins WHERE id=?").get(payload.id);
+    if (!admin || admin.disabled) throw new Error("admin disabled");
+    req.admin = admin;
+    next();
+  } catch { res.status(401).json({ error: "ورود مدیر معتبر نیست؛ دوباره وارد شوید." }); }
+}
+function adminLog(admin, action, details, req) {
+  db.prepare("INSERT INTO admin_logs(admin_id,action,details,ip,created_at) VALUES(?,?,?,?,?)")
+    .run(admin?.id || null, action, details ? JSON.stringify(details) : null, req.ip, now());
+}
+const adminAttempts = new Map();
+app.post("/api/admin/login", async (req, res) => {
+  const username = String(req.body.username || "").trim().toLowerCase();
+  const key = req.ip + "|" + username;
+  const attempt = adminAttempts.get(key);
+  if (attempt && now() - attempt.time < 15 * 60 * 1000 && attempt.count >= 5)
+    return res.status(429).json({ error: "تلاش ناموفق زیاد است؛ ۱۵ دقیقه دیگر امتحان کنید." });
+  const admin = adminByName.get(username);
+  const valid = admin && !admin.disabled && await bcrypt.compare(String(req.body.password || ""), admin.password_hash);
+  if (!valid) {
+    if (!attempt || now() - attempt.time >= 15 * 60 * 1000) adminAttempts.set(key, { count: 1, time: now() });
+    else attempt.count++;
+    return res.status(401).json({ error: "نام کاربری یا رمز مدیر اشتباه است." });
+  }
+  adminAttempts.delete(key);
+  db.prepare("UPDATE admins SET last_login_at=? WHERE id=?").run(now(), admin.id);
+  adminLog(admin, "admin.login", null, req);
+  res.json({ token: adminToken(admin), admin: { username: admin.username } });
+});
+app.get("/api/admin/me", adminAuth, (req, res) => res.json({ admin: { username: req.admin.username } }));
+app.get("/api/admin/dashboard", adminAuth, async (req, res) => {
+  const counts = {
+    users: db.prepare("SELECT COUNT(*) n FROM users").get().n,
+    blockedUsers: db.prepare("SELECT COUNT(*) n FROM users WHERE is_blocked=1").get().n,
+    conversations: db.prepare("SELECT COUNT(*) n FROM convs").get().n,
+    messages: db.prepare("SELECT COUNT(*) n FROM messages").get().n,
+    files: db.prepare("SELECT COUNT(*) n FROM files").get().n,
+    videos: db.prepare("SELECT COUNT(*) n FROM community_videos").get().n,
+    activeLicenses: db.prepare("SELECT COUNT(*) n FROM licenses WHERE status='active' AND (expires_at IS NULL OR expires_at>?)").get(now()).n
+  };
+  const disk = await fs.promises.statfs(DATA_DIR).then(x => ({ total: x.blocks * x.bsize, free: x.bavail * x.bsize })).catch(() => null);
+  res.json({ counts, onlineUsers: typeof sockets === "undefined" ? 0 : [...sockets.values()].filter(x => x.size).length,
+    activeCalls: typeof rooms === "undefined" ? 0 : rooms.size,
+    server: { uptime: Math.floor(process.uptime()), memoryUsed: process.memoryUsage().rss, memoryTotal: os.totalmem(),
+      cpuCores: os.cpus().length, platform: process.platform, disk } });
+});
+app.get("/api/admin/users", adminAuth, (req, res) => {
+  const search = String(req.query.q || "").trim().slice(0, 80);
+  const like = "%" + search.replace(/[%_]/g, "") + "%";
+  const users = db.prepare(`SELECT u.id,u.username,u.name,u.created_at,u.last_seen,u.is_blocked,
+    (SELECT COUNT(*) FROM members m WHERE m.user_id=u.id) conversations
+    FROM users u WHERE (?='' OR u.username LIKE ? OR lower(u.name) LIKE ?)
+    ORDER BY u.id DESC LIMIT 200`).all(search, like, like);
+  res.json({ users });
+});
+app.patch("/api/admin/users/:id/block", adminAuth, (req, res) => {
+  const id = Number(req.params.id), blocked = req.body.blocked === true;
+  const user = db.prepare("SELECT id,username FROM users WHERE id=?").get(id);
+  if (!user) return res.status(404).json({ error: "کاربر پیدا نشد." });
+  db.prepare("UPDATE users SET is_blocked=? WHERE id=?").run(blocked ? 1 : 0, id);
+  adminLog(req.admin, blocked ? "user.block" : "user.unblock", { userId: id, username: user.username }, req);
+  res.json({ ok: true, blocked });
+});
+app.get("/api/admin/licenses", adminAuth, (req, res) => {
+  const licenses = db.prepare(`SELECT l.id,l.label,l.expires_at,l.max_devices,l.status,l.created_at,l.revoked_at,
+    (SELECT COUNT(*) FROM license_activations a WHERE a.license_id=l.id) devices
+    FROM licenses l ORDER BY l.id DESC LIMIT 200`).all();
+  res.json({ licenses });
+});
+app.post("/api/admin/licenses", adminAuth, (req, res) => {
+  const label = String(req.body.label || "").trim().slice(0, 80);
+  const maxDevices = Math.max(1, Math.min(50, Number(req.body.maxDevices) || 1));
+  const expiresAt = req.body.expiresAt ? Number(req.body.expiresAt) : null;
+  if (!label || (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt <= now())))
+    return res.status(400).json({ error: "عنوان و تاریخ انقضای معتبر وارد کنید." });
+  const key = "HC-" + crypto.randomBytes(18).toString("hex").toUpperCase();
+  const hash = crypto.createHash("sha256").update(key).digest("hex");
+  const id = db.prepare("INSERT INTO licenses(key_hash,label,expires_at,max_devices,created_at) VALUES(?,?,?,?,?)")
+    .run(hash, label, expiresAt, maxDevices, now()).lastInsertRowid;
+  adminLog(req.admin, "license.create", { licenseId: id, label, maxDevices }, req);
+  res.json({ license: { id, key, label, expires_at: expiresAt, max_devices: maxDevices, status: "active" } });
+});
+app.post("/api/admin/licenses/:id/revoke", adminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const result = db.prepare("UPDATE licenses SET status='revoked',revoked_at=? WHERE id=? AND status='active'").run(now(), id);
+  if (!result.changes) return res.status(404).json({ error: "مجوز فعال پیدا نشد." });
+  adminLog(req.admin, "license.revoke", { licenseId: id }, req);
+  res.json({ ok: true });
+});
+app.get("/api/admin/logs", adminAuth, (req, res) => {
+  const logs = db.prepare(`SELECT l.id,l.action,l.details,l.ip,l.created_at,a.username
+    FROM admin_logs l LEFT JOIN admins a ON a.id=l.admin_id ORDER BY l.id DESC LIMIT 100`).all();
+  res.json({ logs });
 });
 
 /* ---------- static frontend ---------- */
