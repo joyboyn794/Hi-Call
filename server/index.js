@@ -110,7 +110,7 @@ function auth(req, res, next) {
   const token = h.startsWith("Bearer ") ? h.slice(7) : req.query.t;
   try {
     const { id, role } = jwt.verify(token, SECRET);
-    if (role !== "user") throw new Error("wrong token type");
+    if (role && role !== "user") throw new Error("wrong token type");
     const u = db.prepare("SELECT id, username, name, last_seen, avatar_stored, avatar_mime, is_blocked FROM users WHERE id=?").get(id);
     if (!u || u.is_blocked) throw new Error("no active user");
     req.user = u; next();
@@ -498,8 +498,10 @@ wss.on("connection", (ws, req) => {
   let user;
   try {
     const token = new URL(req.url, "http://x").searchParams.get("token");
-    user = q.userById.get(jwt.verify(token, SECRET).id);
-    if (!user) throw new Error();
+    const payload = jwt.verify(token, SECRET);
+    if (payload.role && payload.role !== "user") throw new Error();
+    user = db.prepare("SELECT id,username,name,last_seen,avatar_stored,avatar_mime,is_blocked FROM users WHERE id=?").get(payload.id);
+    if (!user || user.is_blocked) throw new Error();
   } catch { ws.close(4001, "unauthorized"); return; }
 
   ws.user = user; ws.peerId = crypto.randomBytes(6).toString("hex"); ws.room = null; ws.watchRoom = null; ws.alive = true;
