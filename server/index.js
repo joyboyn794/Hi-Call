@@ -105,14 +105,41 @@ function convOut(c, userId) {
 const signToken = u => jwt.sign({ id: u.id, role: "user" }, SECRET, { expiresIn: "30d" });
 const userOut = u => ({ id: u.id, username: u.username, name: u.name, avatarUrl: u.avatar_stored ? `/api/avatars/${u.id}` : null });
 
+const DEVICE_RE = /^[a-zA-Z0-9_-]{16,128}$/;
+function deviceIdFrom(req) {
+  return String(req.headers["x-device-id"] || req.query.d || "");
+}
+function licenseState(licenseId) {
+  return db.prepare("SELECT id,status,expires_at,max_devices FROM licenses WHERE id=?").get(licenseId);
+}
+function licenseIsValid(license) {
+  return !!license && license.status === "active" && (!license.expires_at || license.expires_at > now());
+}
+function enrollDevice(licenseId, deviceId) {
+  const existing = db.prepare("SELECT id FROM license_activations WHERE license_id=? AND device_id=?").get(licenseId, deviceId);
+  if (existing) return true;
+  const license = licenseState(licenseId);
+  if (!licenseIsValid(license)) return false;
+  const count = db.prepare("SELECT COUNT(*) n FROM license_activations WHERE license_id=?").get(licenseId).n;
+  if (count >= license.max_devices) return false;
+  db.prepare("INSERT INTO license_activations(license_id,device_id,activated_at) VALUES(?,?,?)").run(licenseId, deviceId, now());
+  return true;
+}
 function auth(req, res, next) {
   const h = req.headers.authorization || "";
   const token = h.startsWith("Bearer ") ? h.slice(7) : req.query.t;
   try {
     const { id, role } = jwt.verify(token, SECRET);
     if (role && role !== "user") throw new Error("wrong token type");
-    const u = db.prepare("SELECT id, username, name, last_seen, avatar_stored, avatar_mime, is_blocked FROM users WHERE id=?").get(id);
+    const u = db.prepare("SELECT id, username, name, last_seen, avatar_stored, avatar_mime, is_blocked, license_id FROM users WHERE id=?").get(id);
     if (!u || u.is_blocked) throw new Error("no active user");
+    if (u.license_id) {
+      const deviceId = deviceIdFrom(req);
+      if (!DEVICE_RE.test(deviceId) || !licenseIsValid(licenseState(u.license_id)) ||
+          !db.prepare("SELECT 1 FROM license_activations WHERE license_id=? AND device_id=?").get(u.license_id, deviceId)) {
+        return res.status(403).json({ error: "لایسنس این دستگاه معتبر نیست یا منقضی شده است." });
+      }
+    }
     req.user = u; next();
   } catch { res.status(401).json({ error: "نیاز به ورود دارید." }); }
 }
@@ -137,14 +164,30 @@ app.post("/api/register", async (req, res) => {
   const username = normUser(req.body.username);
   const name = String(req.body.name || "").trim().slice(0, 30);
   const password = String(req.body.password || "");
+  const licenseKey = String(req.body.licenseKey || "").trim().toUpperCase();
+  const deviceId = deviceIdFrom(req);
   if (!USER_RE.test(username)) return res.status(400).json({ error: "نام کاربری باید ۳ تا ۲۰ حرف انگلیسی، عدد یا _ باشد." });
   if (!name) return res.status(400).json({ error: "نام نمایشی را وارد کنید." });
   if (password.length < 6 || password.length > 100) return res.status(400).json({ error: "رمز عبور باید حداقل ۶ کاراکتر باشد." });
+  if (!DEVICE_RE.test(deviceId)) return res.status(400).json({ error: "شناسه دستگاه معتبر نیست؛ برنامه را یک‌بار تازه‌سازی کنید." });
+  if (!licenseKey) return res.status(400).json({ error: "برای ساخت حساب، کلید لایسنس را وارد کنید." });
   if (q.userByName.get(username)) return res.status(409).json({ error: "این نام کاربری قبلاً گرفته شده است." });
+  const keyHash = crypto.createHash("sha256").update(licenseKey).digest("hex");
+  const license = db.prepare("SELECT * FROM licenses WHERE key_hash=?").get(keyHash);
+  if (!licenseIsValid(license)) return res.status(403).json({ error: "کلید لایسنس نامعتبر، لغوشده یا منقضی است." });
   const hash = await bcrypt.hash(password, 10);
-  const info = db.prepare("INSERT INTO users(username,name,pass,created_at) VALUES(?,?,?,?)").run(username, name, hash, now());
-  const u = q.userById.get(info.lastInsertRowid);
-  res.json({ token: signToken(u), user: userOut(u) });
+  try {
+    const userId = db.transaction(() => {
+      if (!enrollDevice(license.id, deviceId)) throw new Error("ظرفیت دستگاه‌های این لایسنس تکمیل شده است.");
+      return db.prepare("INSERT INTO users(username,name,pass,created_at,license_id) VALUES(?,?,?,?,?)")
+        .run(username, name, hash, now(), license.id).lastInsertRowid;
+    })();
+    const u = q.userById.get(userId);
+    res.json({ token: signToken(u), user: userOut(u) });
+  } catch (error) {
+    if (String(error.message).includes("UNIQUE")) return res.status(409).json({ error: "این نام کاربری قبلاً گرفته شده است." });
+    return res.status(403).json({ error: error.message || "فعال‌سازی لایسنس انجام نشد." });
+  }
 });
 
 app.post("/api/login", async (req, res) => {
@@ -154,6 +197,14 @@ app.post("/api/login", async (req, res) => {
   const u = q.userByName.get(username);
   const ok = u && await bcrypt.compare(String(req.body.password || ""), u.pass);
   if (!ok) { failed(key); return res.status(401).json({ error: "نام کاربری یا رمز عبور اشتباه است." }); }
+  const deviceId = deviceIdFrom(req);
+  if (u.license_id) {
+    if (!DEVICE_RE.test(deviceId)) return res.status(400).json({ error: "شناسه دستگاه معتبر نیست؛ برنامه را تازه‌سازی کنید." });
+    if (!licenseIsValid(licenseState(u.license_id))) return res.status(403).json({ error: "لایسنس این حساب لغو شده یا منقضی است." });
+    try {
+      if (!enrollDevice(u.license_id, deviceId)) return res.status(403).json({ error: "ظرفیت دستگاه‌های لایسنس تکمیل شده است." });
+    } catch { return res.status(403).json({ error: "فعال‌سازی این دستگاه انجام نشد." }); }
+  }
   attempts.delete(key);
   res.json({ token: signToken(u), user: userOut(u) });
 });
@@ -497,11 +548,15 @@ function leaveWatchRoom(ws) {
 wss.on("connection", (ws, req) => {
   let user;
   try {
-    const token = new URL(req.url, "http://x").searchParams.get("token");
+    const wsUrl = new URL(req.url, "http://x");
+    const token = wsUrl.searchParams.get("token");
+    const deviceId = wsUrl.searchParams.get("deviceId") || "";
     const payload = jwt.verify(token, SECRET);
     if (payload.role && payload.role !== "user") throw new Error();
-    user = db.prepare("SELECT id,username,name,last_seen,avatar_stored,avatar_mime,is_blocked FROM users WHERE id=?").get(payload.id);
+    user = db.prepare("SELECT id,username,name,last_seen,avatar_stored,avatar_mime,is_blocked,license_id FROM users WHERE id=?").get(payload.id);
     if (!user || user.is_blocked) throw new Error();
+    if (user.license_id && (!DEVICE_RE.test(deviceId) || !licenseIsValid(licenseState(user.license_id)) ||
+        !db.prepare("SELECT 1 FROM license_activations WHERE license_id=? AND device_id=?").get(user.license_id, deviceId))) throw new Error();
   } catch { ws.close(4001, "unauthorized"); return; }
 
   ws.user = user; ws.peerId = crypto.randomBytes(6).toString("hex"); ws.room = null; ws.watchRoom = null; ws.alive = true;
