@@ -470,7 +470,8 @@ app.get("/api/admin/licenses", adminAuth, (req, res) => {
 app.post("/api/admin/licenses", adminAuth, (req, res) => {
   const label = String(req.body.label || "").trim().slice(0, 80);
   const maxDevices = Math.max(1, Math.min(50, Number(req.body.maxDevices) || 1));
-  const expiresAt = req.body.expiresAt ? Number(req.body.expiresAt) : null;
+  const rawExpiresAt = req.body.expiresAt;
+  const expiresAt = rawExpiresAt === null || rawExpiresAt === undefined || rawExpiresAt === "" ? null : Number(rawExpiresAt);
   if (!label || (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt <= now())))
     return res.status(400).json({ error: "عنوان و تاریخ انقضای معتبر وارد کنید." });
   const key = "HC-" + crypto.randomBytes(18).toString("hex").toUpperCase();
