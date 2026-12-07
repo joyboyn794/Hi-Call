@@ -120,10 +120,12 @@ function enrollDevice(licenseId, deviceId) {
   if (existing) return true;
   const license = licenseState(licenseId);
   if (!licenseIsValid(license)) return false;
-  const count = db.prepare("SELECT COUNT(*) n FROM license_activations WHERE license_id=?").get(licenseId).n;
-  if (count >= license.max_devices) return false;
-  db.prepare("INSERT INTO license_activations(license_id,device_id,activated_at) VALUES(?,?,?)").run(licenseId, deviceId, now());
-  return true;
+  const result = db.prepare(`INSERT INTO license_activations(license_id,device_id,activated_at)
+    SELECT ?,?,? WHERE
+      (SELECT COUNT(*) FROM license_activations WHERE license_id=?) <
+      (SELECT max_devices FROM licenses WHERE id=? AND status='active' AND (expires_at IS NULL OR expires_at>?))`)
+    .run(licenseId, deviceId, now(), licenseId, licenseId, now());
+  return result.changes === 1;
 }
 function auth(req, res, next) {
   const h = req.headers.authorization || "";
