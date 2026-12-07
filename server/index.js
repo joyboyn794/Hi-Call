@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { db, jwtSecret, UPLOAD_DIR } from "./db.js";
+import { db, jwtSecret, DATA_DIR, UPLOAD_DIR } from "./db.js";
 
 const PORT = process.env.PORT || 3001;
 const SECRET = jwtSecret();
