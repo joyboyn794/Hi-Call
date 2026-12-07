@@ -3,7 +3,10 @@ name: Build Hi-Call Windows Installer
 on:
   push:
     branches:
-      - redesign-v2
+      - main
+  pull_request:
+    branches:
+      - main
     paths:
       - "src/**"
       - "server/**"
@@ -21,10 +24,8 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout redesign-v2
+      - name: Checkout current branch
         uses: actions/checkout@v4
-        with:
-          ref: redesign-v2
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

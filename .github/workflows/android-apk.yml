@@ -4,7 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - redesign-v2
+      - main
+  pull_request:
+    branches:
+      - main
     paths:
       - "src/**"
       - "public/**"
