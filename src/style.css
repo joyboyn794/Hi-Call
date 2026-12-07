@@ -435,3 +435,75 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hc-blue-bright)
   .sidebar { width: 290px; }
   .chat-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* ===== Refined desktop sizing + remove unwanted horizontal scrolling ===== */
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.app-shell {
+  width: 100%;
+  max-width: 100vw;
+  min-width: 0;
+  overflow-x: clip;
+}
+.main-area, .chat-layout, .chat-panel, .details-panel {
+  min-width: 0;
+}
+@media (min-width: 701px) {
+  .sidebar { width: 300px; padding: 23px 16px 16px; }
+  .brand { gap: 11px; padding: 0 7px 23px; }
+  .brand-mark { width: 42px; height: 42px; border-radius: 14px; font-size: 24px; }
+  .brand b { font-size: 21px; }
+  .brand span { font-size: 11px; }
+  .workspace { gap: 10px; padding: 11px; border-radius: 13px; }
+  .workspace-icon { width: 35px; height: 35px; }
+  .workspace b { font-size: 13px; }
+  .workspace small { font-size: 11px; }
+  .side-label, .section-head, .detail-title { font-size: 11px; }
+  .side-label { margin: 26px 8px 9px; }
+  .main-nav { gap: 5px; }
+  .main-nav button { gap: 12px; padding: 11px 12px; font-size: 13px; }
+  .main-nav svg { width: 19px; height: 19px; }
+  .section-head { margin: 26px 8px 10px; }
+  .people-list { gap: 4px; }
+  .person-row { gap: 10px; padding: 9px 8px; }
+  .person-row .avatar { width: 41px; height: 41px; border-radius: 13px; }
+  .person-info b { font-size: 13px; }
+  .person-info small { font-size: 10px; }
+  .user-card { gap: 10px; padding: 13px 5px; }
+  .user-card b { font-size: 13px; }
+  .user-card small, .bottom-links button { font-size: 10px; }
+  .bottom-links { gap: 8px; }
+  .bottom-links button { padding: 7px; }
+  .topbar { height: 76px; padding: 0 28px; }
+  .breadcrumb { font-size: 12px; }
+  .searchbox { height: 39px; width: 245px; }
+  .searchbox input { font-size: 12px; }
+  .chat-layout { grid-template-columns: minmax(0, 1fr) 290px; }
+  .chat-panel { padding: 0 28px 18px; }
+  .chat-header { height: 82px; }
+  .chat-person h2 { font-size: 15px; }
+  .chat-person span { font-size: 11px; }
+  .tool-btn { width: 38px; height: 38px; }
+  .bubble { font-size: 13px; padding: 12px 15px; }
+  .composer { height: 62px; }
+  .composer input { font-size: 13px; }
+  .details-panel { padding: 22px 18px; }
+  .detail-top { font-size: 12px; }
+  .profile-block h3 { font-size: 15px; }
+  .profile-block > span { font-size: 11px; }
+}
+@media (max-width: 700px) {
+  .sidebar { width: min(280px, 88vw); padding: 19px 13px 13px; }
+  .brand { padding-bottom: 19px; }
+  .brand-mark { width: 40px; height: 40px; font-size: 22px; }
+  .brand b { font-size: 20px; }
+  .workspace { padding: 10px; }
+  .main-nav button { padding: 10px 11px; font-size: 12px; }
+  .section-head { margin-top: 22px; }
+  .person-row { padding: 8px 7px; }
+  .user-card { padding: 11px 5px; }
+}
