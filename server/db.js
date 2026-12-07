@@ -14,7 +14,8 @@ db.pragma("foreign_keys = ON");
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-  pass TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER, avatar_stored TEXT, avatar_mime TEXT
+  pass TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER, avatar_stored TEXT, avatar_mime TEXT,
+  is_blocked INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS convs(
   id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT, dm_key TEXT UNIQUE,
@@ -42,12 +43,31 @@ CREATE TABLE IF NOT EXISTS community_videos(
 );
 CREATE INDEX IF NOT EXISTS idx_community_videos_created ON community_videos(created_at DESC);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS admins(
+  id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
+  created_at INTEGER NOT NULL, last_login_at INTEGER, disabled INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS admin_logs(
+  id INTEGER PRIMARY KEY, admin_id INTEGER, action TEXT NOT NULL, details TEXT,
+  ip TEXT, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS licenses(
+  id INTEGER PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, label TEXT NOT NULL,
+  expires_at INTEGER, max_devices INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL, revoked_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS license_activations(
+  id INTEGER PRIMARY KEY, license_id INTEGER NOT NULL REFERENCES licenses(id) ON DELETE CASCADE,
+  device_id TEXT NOT NULL, activated_at INTEGER NOT NULL,
+  UNIQUE(license_id, device_id)
+);
 `);
 
 // Upgrade existing local databases without deleting user data.
 const userColumns = db.prepare("PRAGMA table_info(users)").all().map(column => column.name);
 if (!userColumns.includes("avatar_stored")) db.exec("ALTER TABLE users ADD COLUMN avatar_stored TEXT");
 if (!userColumns.includes("avatar_mime")) db.exec("ALTER TABLE users ADD COLUMN avatar_mime TEXT");
+if (!userColumns.includes("is_blocked")) db.exec("ALTER TABLE users ADD COLUMN is_blocked INTEGER NOT NULL DEFAULT 0");
 
 export function jwtSecret() {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
