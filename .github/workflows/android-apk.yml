@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - redesign-v2
+      - main
     paths:
       - "src/**"
       - "public/**"
