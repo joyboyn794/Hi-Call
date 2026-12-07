@@ -11,6 +11,7 @@ import Call from "./Call.jsx";
 import WatchParty from "./WatchParty.jsx";
 import VideoGallery from "./VideoGallery.jsx";
 import SettingsPanel from "./SettingsPanel.jsx";
+import AdminPanel from "./AdminPanel.jsx";
 import "./settings.css";
 
 const COLORS = ["mint", "purple", "orange", "blue"];
@@ -45,7 +46,7 @@ function useRing(active) {
   }, [active]);
 }
 
-export default function App() {
+function ChatApp() {
   // Android keeps its current local-only login unless a hosted API URL is configured at build time.
   const nativeOffline = Capacitor.isNativePlatform() && !API_BASE_URL;
   const [user, setUser] = useState(null);
@@ -503,3 +504,4 @@ function Main({ user, setUser, onLogout, offline = false }) {
     {call && <Call socket={socket} user={user} code={call.code} wantVideo={call.video} title={call.title} ice={ice} onLeave={leaveCall} />}
   </div>;
 }
+\n\nexport default function App() {\n  return window.location.pathname.startsWith("/admin") ? <AdminPanel /> : <ChatApp />;\n}\n
