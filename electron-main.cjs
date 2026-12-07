@@ -1,5 +1,4 @@
-const { app, BrowserWindow, session, shell, desktopCapturer, dialog } = require("electron");
-const { spawn } = require("node:child_process");
+const { app, BrowserWindow, session, shell, desktopCapturer, dialog, utilityProcess } = require("electron");
 const net = require("node:net");
 const path = require("node:path");
 
@@ -31,18 +30,16 @@ function startBackend() {
     : path.join(app.getAppPath(), "server", "index.js");
 
   const dataDir = path.join(app.getPath("userData"), "data");
-  serverProcess = spawn(process.execPath, [serverEntry], {
+  serverProcess = utilityProcess.fork(serverEntry, [], {
     cwd: app.getAppPath(),
     env: {
       ...process.env,
-      ELECTRON_RUN_AS_NODE: "1",
       PORT: String(PORT),
       DATA_DIR: dataDir
     },
-    windowsHide: true,
-    stdio: "ignore"
+    stdio: "ignore",
+    serviceName: "Hi-Call Backend"
   });
-  serverProcess.on("error", error => console.error("Could not start Hi-Call backend:", error));
   serverProcess.on("exit", code => {
     if (!quitting && code !== 0) console.error("Hi-Call backend exited:", code);
   });
