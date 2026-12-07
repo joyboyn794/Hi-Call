@@ -529,3 +529,19 @@ body, #root { position: relative; }
   display: none;
   height: 0 !important;
 }
+
+
+/* Remove the actual horizontal scrollbar while preserving vertical scrolling */
+html, body, #root, .app-shell {
+  overflow-x: hidden !important;
+  overflow-y: hidden;
+}
+*::-webkit-scrollbar:horizontal,
+::-webkit-scrollbar:horizontal {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+}
+* {
+  scrollbar-width: thin;
+}
