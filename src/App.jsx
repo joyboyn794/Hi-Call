@@ -504,4 +504,8 @@ function Main({ user, setUser, onLogout, offline = false }) {
     {call && <Call socket={socket} user={user} code={call.code} wantVideo={call.video} title={call.title} ice={ice} onLeave={leaveCall} />}
   </div>;
 }
-\n\nexport default function App() {\n  return window.location.pathname.startsWith("/admin") ? <AdminPanel /> : <ChatApp />;\n}\n
+
+
+export default function App() {
+  return window.location.pathname.startsWith("/admin") ? <AdminPanel /> : <ChatApp />;
+}
