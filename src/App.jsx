@@ -5,7 +5,7 @@ import {
   Video as VideoIcon, Paperclip, Smile, Send, MoreHorizontal, Image as ImageIcon,
   ChevronDown, Headphones, ShieldCheck, Copy, X, Menu, CircleHelp, LogOut, FileText, PhoneOff, Check
 } from "lucide-react";
-import { api, getToken, setToken, Socket, fileUrl, apiAssetUrl, API_BASE_URL, randomCode, meetLink } from "./api.js";
+import { api, getToken, setToken, Socket, fileUrl, apiAssetUrl, API_BASE_URL, randomCode, meetLink, getDeviceId } from "./api.js";
 import Auth from "./Auth.jsx";
 import Call from "./Call.jsx";
 import WatchParty from "./WatchParty.jsx";
@@ -31,7 +31,7 @@ const activity = c => (c.lastMessage ? c.lastMessage.createdAt : c.createdAt);
 const preview = c => !c.lastMessage ? "گفتگو را شروع کنید" : c.lastMessage.file && !c.lastMessage.text ? "📎 " + c.lastMessage.file.name : c.lastMessage.text;
 
 function Avatar({ person, small = false, hideDot = false }) {
-  const src = person.avatarUrl ? apiAssetUrl(person.avatarUrl) + "?t=" + encodeURIComponent(getToken()) : "";
+  const src = person.avatarUrl ? apiAssetUrl(person.avatarUrl) + "?t=" + encodeURIComponent(getToken()) + "&d=" + encodeURIComponent(getDeviceId()) : "";
   return <div className={`avatar ${person.color || "blue"} ${small ? "small" : ""} ${src ? "has-photo" : ""}`}>{src ? <img src={src} alt="" /> : person.avatar}{!hideDot && <i className={person.online ? "online" : ""} />}</div>;
 }
 
