@@ -67,7 +67,7 @@ export default function AdminPanel() {
   const createLicense = async e => {
     e.preventDefault();
     try {
-      const expiresAt = expires ? new Date(expires + "T23:59:59").getTime() : null;
+      const expiresAt = expires ? Date.parse(expires + "T23:59:59.999Z") : null;
       const d = await request("/licenses", token, { method: "POST", body: JSON.stringify({ label, maxDevices: Number(maxDevices), expiresAt }) });
       setNewKey(d.license.key); setLabel(""); setExpires(""); await load("licenses");
     } catch (e) { setError(e.message); }
