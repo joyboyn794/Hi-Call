@@ -1,8 +1,15 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/desktop-multi-monitor-share
+      - codex/hicall-stabilization
   pull_request:
+    branches:
+      - main
+      - feature/desktop-multi-monitor-share
+      - codex/hicall-stabilization
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,7 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
       - run: node --check server/index.js
       - run: npm run build
