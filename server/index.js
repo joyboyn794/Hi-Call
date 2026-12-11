@@ -17,7 +17,8 @@ const MAX_VIDEO_UPLOAD = 200 * 1024 * 1024;
 const MAX_AVATAR_UPLOAD = 5 * 1024 * 1024;
 const MAX_ROOM = 8; // WebRTC mesh: every peer connects to every other peer
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIST = path.resolve(__dirname, "..", "dist");
+const DIST_CANDIDATES = [process.env.HICALL_DIST_DIR, path.resolve(__dirname, "..", "dist"), path.resolve(process.cwd(), "dist")].filter(Boolean);
+const DIST = DIST_CANDIDATES.find(candidate => fs.existsSync(path.join(candidate, "index.html"))) || DIST_CANDIDATES[0];
 
 const app = express();
 app.disable("x-powered-by");
@@ -498,9 +499,12 @@ app.get("/api/admin/logs", adminAuth, (req, res) => {
 });
 
 /* ---------- static frontend ---------- */
-if (fs.existsSync(DIST)) {
+if (DIST && fs.existsSync(path.join(DIST, "index.html"))) {
+  console.log("Hi-Call frontend served from:", DIST);
   app.use(express.static(DIST));
   app.get(/^(?!\/api|\/ws).*/, (req, res) => res.sendFile(path.join(DIST, "index.html")));
+} else {
+  console.error("Hi-Call frontend build not found. Checked:", DIST_CANDIDATES);
 }
 
 /* ---------- realtime ---------- */
