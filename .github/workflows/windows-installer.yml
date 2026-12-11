@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      - feature/desktop-multi-monitor-share
+      - codex/hicall-stabilization
     paths:
       - "src/**"
       - "server/**"
@@ -21,15 +23,13 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout main
+      - name: Checkout selected branch
         uses: actions/checkout@v4
-        with:
-          ref: main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
