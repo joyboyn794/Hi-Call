@@ -35,7 +35,8 @@ function startBackend() {
     env: {
       ...process.env,
       PORT: String(PORT),
-      DATA_DIR: dataDir
+      DATA_DIR: dataDir,
+      HICALL_DIST_DIR: path.join(process.resourcesPath, "app.asar.unpacked", "dist")
     },
     stdio: "ignore",
     serviceName: "Hi-Call Backend"
