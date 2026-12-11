@@ -28,29 +28,23 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
-
       - name: Build web app
         env:
           VITE_API_URL: ${{ vars.HICALL_API_URL }}
         run: npm run build
-
       - name: Generate Android project
         run: npx cap add android
-
       - name: Add Android permissions
         run: |
           python3 - <<'PY'
@@ -65,21 +59,18 @@ jobs:
               "android.permission.ACCESS_NETWORK_STATE",
           ]
           for permission in permissions:
-              line = f'    <uses-permission android:name="{permission}" />\\n'
+              line = f'    <uses-permission android:name="{permission}" />' + chr(10)
               if permission not in content:
                   content = content.replace("    <application", line + "    <application", 1)
           manifest.write_text(content)
           PY
-
       - name: Sync Capacitor
         run: npx cap sync android
-
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
