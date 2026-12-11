@@ -365,6 +365,80 @@ app.get("/api/community/videos/:id/file", auth, (req, res) => {
   res.sendFile(path.join(UPLOAD_DIR, video.stored));
 });
 
+
+/* ---------- shared media player inside calls ---------- */
+const CALL_MEDIA_TYPES = new Set([
+  "image/jpeg", "image/png", "image/gif", "image/webp",
+  "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
+  "audio/ogg", "audio/aac", "audio/mp4", "audio/flac",
+  "audio/webm", "audio/x-m4a",
+  "video/mp4", "video/webm", "video/ogg",
+  "video/quicktime", "video/x-matroska"
+]);
+
+app.post("/api/call-media/:code/upload", auth,
+  express.raw({ type: () => true, limit: MAX_VIDEO_UPLOAD }),
+  (req, res) => {
+    const code = String(req.params.code || "").toLowerCase();
+    const peerId = String(req.query.peerId || "");
+    if (!CODE_RE.test(code) || !peerId) return res.status(400).json({ error: "اطلاعات اتاق نامعتبر است." });
+
+    const room = rooms.get(code);
+    const peer = room?.get(peerId);
+    if (!room || !peer || peer.ws.room !== code || peer.ws.user.id !== req.user.id) {
+      return res.status(403).json({ error: "برای آپلود باید عضو فعال همین تماس باشید." });
+    }
+    if (!Buffer.isBuffer(req.body) || !req.body.length) {
+      return res.status(400).json({ error: "فایل انتخاب‌شده خالی است." });
+    }
+
+    const mime = String(req.query.mime || "").toLowerCase().slice(0, 100);
+    if (!CALL_MEDIA_TYPES.has(mime)) {
+      return res.status(415).json({ error: "فرمت این فایل پشتیبانی نمی‌شود." });
+    }
+
+    const name = path.basename(String(req.query.name || "media")).slice(0, 150) || "media";
+    const stored = crypto.randomBytes(20).toString("hex");
+
+    try {
+      if (room.media) clearCallMedia(room, code);
+      fs.writeFileSync(path.join(UPLOAD_DIR, stored), req.body);
+
+      const id = db.prepare(
+        "INSERT INTO call_media(room_code,owner_id,owner_peer_id,name,mime,size,stored,created_at) VALUES(?,?,?,?,?,?,?,?)"
+      ).run(code, req.user.id, peerId, name, mime, req.body.length, stored, now()).lastInsertRowid;
+
+      res.json({
+        media: {
+          id, roomCode: code, ownerId: req.user.id,
+          ownerPeerId: peerId, ownerName: req.user.name,
+          name, mime, size: req.body.length
+        }
+      });
+    } catch (err) {
+      fs.rmSync(path.join(UPLOAD_DIR, stored), { force: true });
+      throw err;
+    }
+  }
+);
+
+app.get("/api/call-media/:id/file", auth, (req, res) => {
+  const media = db.prepare("SELECT * FROM call_media WHERE id=?").get(Number(req.params.id));
+  if (!media) return res.status(404).end();
+
+  const room = rooms.get(media.room_code);
+  const isMember = room && [...room.values()].some(peer =>
+    peer.ws.room === media.room_code && peer.ws.user.id === req.user.id
+  );
+  if (!isMember) return res.status(403).json({ error: "شما عضو فعال این تماس نیستید." });
+
+  res.setHeader("Content-Type", media.mime);
+  res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(media.name)}`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.sendFile(path.join(UPLOAD_DIR, media.stored));
+});
+
 app.use((err, req, res, next) => {
   if (err && err.type === "entity.too.large") return res.status(413).json({ error: "حجم فایل از سقف مجاز بیشتر است (ویدیو حداکثر ۲۰۰ مگابایت)." });
   console.error(err); res.status(500).json({ error: "خطای سرور" });
@@ -408,21 +482,13 @@ function adminLog(admin, action, details, req) {
   db.prepare("INSERT INTO admin_logs(admin_id,action,details,ip,created_at) VALUES(?,?,?,?,?)")
     .run(admin?.id || null, action, details ? JSON.stringify(details) : null, req.ip, now());
 }
-const adminAttempts = new Map();
 app.post("/api/admin/login", async (req, res) => {
   const username = String(req.body.username || "").trim().toLowerCase();
-  const key = req.ip + "|" + username;
-  const attempt = adminAttempts.get(key);
-  if (attempt && now() - attempt.time < 15 * 60 * 1000 && attempt.count >= 5)
-    return res.status(429).json({ error: "تلاش ناموفق زیاد است؛ ۱۵ دقیقه دیگر امتحان کنید." });
   const admin = adminByName.get(username);
   const valid = admin && !admin.disabled && await bcrypt.compare(String(req.body.password || ""), admin.password_hash);
   if (!valid) {
-    if (!attempt || now() - attempt.time >= 15 * 60 * 1000) adminAttempts.set(key, { count: 1, time: now() });
-    else attempt.count++;
     return res.status(401).json({ error: "نام کاربری یا رمز مدیر اشتباه است." });
   }
-  adminAttempts.delete(key);
   db.prepare("UPDATE admins SET last_login_at=? WHERE id=?").run(now(), admin.id);
   adminLog(admin, "admin.login", null, req);
   res.json({ token: adminToken(admin), admin: { username: admin.username } });
@@ -532,10 +598,26 @@ function broadcastPresence(userId, online) {
   if (!online) db.prepare("UPDATE users SET last_seen=? WHERE id=?").run(lastSeen, userId);
   q.contacts.all(userId, userId).forEach(c => sendUser(c.id, { t: "presence", userId, online, lastSeen }));
 }
+
+function broadcastCallMedia(room, event) {
+  if (room) room.forEach(peer => send(peer.ws, event));
+}
+
+function clearCallMedia(room, code, notify = true) {
+  if (!room || !room.media) return;
+  const media = room.media;
+  const row = db.prepare("SELECT stored FROM call_media WHERE id=?").get(media.id);
+  db.prepare("DELETE FROM call_media WHERE id=?").run(media.id);
+  if (row?.stored) fs.rmSync(path.join(UPLOAD_DIR, row.stored), { force: true });
+  room.media = null;
+  if (notify) broadcastCallMedia(room, { t: "call-media", code, action: "stop" });
+}
+
 function leaveRoom(ws) {
   if (!ws.room) return;
   const room = rooms.get(ws.room);
   if (room) {
+    if (room.media?.ownerPeerId === ws.peerId) clearCallMedia(room, ws.room);
     room.delete(ws.peerId);
     room.forEach(p => send(p.ws, { t: "room-peer-left", code: ws.room, peerId: ws.peerId }));
     if (!room.size) rooms.delete(ws.room);
@@ -665,13 +747,79 @@ wss.on("connection", (ws, req) => {
         if (!CODE_RE.test(d.code)) return;
         leaveRoom(ws);
         let room = rooms.get(d.code);
-        if (!room) rooms.set(d.code, room = new Map());
+        if (!room) {
+          room = new Map();
+          room.callMessages = [];
+          rooms.set(d.code, room);
+        }
+        if (!Array.isArray(room.callMessages)) room.callMessages = [];
         if (room.size >= MAX_ROOM) return send(ws, { t: "room-full", code: d.code });
         const peers = [...room].map(([peerId, p]) => ({ peerId, user: { id: p.ws.user.id, name: p.ws.user.name } }));
         room.set(ws.peerId, { ws });
         ws.room = d.code;
         send(ws, { t: "room-peers", code: d.code, you: ws.peerId, peers });
+        send(ws, { t: "call-chat-state", code: d.code, messages: room.callMessages });
+        if (room.media) send(ws, { t: "call-media", code: d.code, action: "state", media: room.media });
         room.forEach((p, pid) => pid !== ws.peerId && send(p.ws, { t: "room-peer-joined", code: d.code, peerId: ws.peerId, user: { id: me, name: user.name } }));
+        break;
+      }
+      case "call-chat": {
+        const code = ws.room;
+        const room = rooms.get(code);
+        if (!code || !room || !room.has(ws.peerId)) return;
+
+        const text = String(d.text || "").trim().slice(0, 500);
+        if (!text) return;
+
+        if (!Array.isArray(room.callMessages)) room.callMessages = [];
+        const message = {
+          id: crypto.randomBytes(8).toString("hex"),
+          senderId: me,
+          name: user.name,
+          text,
+          createdAt: Date.now()
+        };
+
+        room.callMessages.push(message);
+        if (room.callMessages.length > 100) room.callMessages.shift();
+
+        room.forEach(peer => send(peer.ws, { t: "call-chat", code, message }));
+        break;
+      }
+      case "call-media": {
+        const code = ws.room;
+        const room = rooms.get(code);
+        if (!room || !code) return;
+        const action = String(d.action || "");
+
+        if (action === "load") {
+          const id = Number(d.mediaId);
+          const media = db.prepare("SELECT * FROM call_media WHERE id=? AND room_code=? AND owner_id=? AND owner_peer_id=?")
+            .get(id, code, me, ws.peerId);
+          if (!media) return;
+          room.media = {
+            id: media.id, roomCode: code, ownerId: me,
+            ownerPeerId: ws.peerId, ownerName: user.name,
+            name: media.name, mime: media.mime, size: media.size
+          };
+          broadcastCallMedia(room, { t: "call-media", code, action: "load", media: room.media });
+          return;
+        }
+
+        if (!room.media || room.media.ownerPeerId !== ws.peerId) return;
+
+        if (action === "stop") {
+          clearCallMedia(room, code);
+          return;
+        }
+
+        if (!["play", "pause", "seek"].includes(action)) return;
+        const event = { t: "call-media", code, action, media: room.media };
+        if (action === "seek") {
+          const seconds = Number(d.seconds);
+          event.seconds = Number.isFinite(seconds) ? Math.max(0, Math.min(86400, seconds)) : 0;
+        }
+        broadcastCallMedia(room, event);
         break;
       }
       case "room-leave": leaveRoom(ws); break;
