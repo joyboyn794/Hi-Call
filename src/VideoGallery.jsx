@@ -49,7 +49,7 @@ export default function VideoGallery({ user, notify }) {
 
   return <section className="video-gallery">
     <div className="video-gallery-head">
-      <div><span className="video-gallery-kicker"><Film size={14}/> FRIENDS SPACE · MEDIA</span><h1>گالری Porn</h1><p>ویدیوهایت را با همه دوستان به اشتراک بگذار.</p></div>
+      <div><span className="video-gallery-kicker"><Film size={14}/> گالری ویدیو</span><h1>گالری ویدیو</h1><p>ویدیوهایت را با همه دوستان به اشتراک بگذار.</p></div>
       <div className="video-gallery-actions">
         <button className="video-gallery-refresh" onClick={load} title="بارگذاری دوباره"><RefreshCw size={16}/></button>
         <button className="primary-btn" onClick={() => inputRef.current?.click()} disabled={uploading}><Upload size={17}/>{uploading ? "در حال آپلود..." : "آپلود ویدیو"}</button>

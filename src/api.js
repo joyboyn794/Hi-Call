@@ -30,12 +30,13 @@ export async function api(path, { method = "GET", body, raw, query } = {}) {
   if (token) headers.Authorization = "Bearer " + token;
   const deviceId = getDeviceId();
   if (deviceId) headers["X-Device-ID"] = deviceId;
-  if (body && !raw) headers["Content-Type"] = "application/json";
+  if (raw) headers["Content-Type"] = raw.type || "application/octet-stream";
+  else if (body) headers["Content-Type"] = "application/json";
   let res;
   try {
     const url = apiUrl(path) + (query ? "?" + new URLSearchParams(query) : "");
     res = await fetch(url, {
-      method, headers, body: raw ? body : body ? JSON.stringify(body) : undefined,
+      method, headers, body: raw ? raw : body ? JSON.stringify(body) : undefined,
     });
   } catch { throw new Error("اتصال به سرور برقرار نشد."); }
   const data = await res.json().catch(() => ({}));

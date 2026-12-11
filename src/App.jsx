@@ -27,6 +27,37 @@ function dayLabel(ms) {
 const lastSeenText = ms => ms ? `آخرین بازدید ${dayLabel(ms)} ${fmtTime(ms)}` : "آخرین بازدید اخیراً";
 const sizeText = b => b > 1048576 ? fa((b / 1048576).toFixed(1)) + " مگابایت" : fa(Math.max(1, Math.round(b / 1024))) + " کیلوبایت";
 const isImg = m => /^image\/(png|jpe?g|gif|webp)$/.test(m || "");
+
+const renderMessageText = (value) => {
+  const text = String(value || "");
+  const parts = text.split(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi);
+
+  return parts.map((part, index) => {
+    if (!/^https?:\/\//i.test(part) && !/^www\./i.test(part)) {
+      return part;
+    }
+
+    const clean = part.replace(/[.,!?;:،؛؟)\]}»]+$/g, "");
+    const trailing = part.slice(clean.length);
+    let href = clean.startsWith("www.") ? `https://${clean}` : clean;
+
+    try {
+      const parsed = new URL(href);
+      if (!["http:", "https:"].includes(parsed.protocol)) return part;
+      return (
+        <React.Fragment key={index}>
+          <a className="message-link" href={parsed.href} target="_blank" rel="noopener noreferrer">
+            {clean}
+          </a>
+          {trailing}
+        </React.Fragment>
+      );
+    } catch {
+      return part;
+    }
+  });
+};
+
 const activity = c => (c.lastMessage ? c.lastMessage.createdAt : c.createdAt);
 const preview = c => !c.lastMessage ? "گفتگو را شروع کنید" : c.lastMessage.file && !c.lastMessage.text ? "📎 " + c.lastMessage.file.name : c.lastMessage.text;
 
@@ -123,6 +154,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
   const active = convs.find(c => c.id === activeId) || null;
   const sel = viewOf(active);
   const thread = (activeId && msgs[activeId]) || { list: [], hasMore: false, loaded: false };
+  const callConversation = call?.convId ? convs.find(c => c.id === call.convId) : null;
   const totalUnread = convs.reduce((n, c) => n + c.unread, 0);
   const typingNow = active ? Object.entries(typing[active.id] || {}).filter(([, t]) => Date.now() - t < 4000).map(([id]) => active.members.find(m => m.id === Number(id))).filter(Boolean) : [];
   const groups = sorted.filter(c => c.type === "group");
@@ -337,7 +369,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
     if (!active || call) return;
     if (!navigator.mediaDevices) return showToast("برای تماس، سایت باید با HTTPS باز شود.");
     const code = randomCode();
-    setCall({ code, convId: active.id, video, title: sel.name, caller: true });
+    setCall({ code, convId: active.id, video, title: sel.name, caller: true, group: active.type === "group" && !video });
     socket && socket.send({ t: "call-invite", convId: active.id, code, video });
   }
   function createMeeting() { setMeetingCode(randomCode()); openModal("meeting"); }
@@ -349,7 +381,8 @@ function Main({ user, setUser, onLogout, offline = false }) {
   }
   function acceptCall() {
     if (!navigator.mediaDevices) { showToast("برای تماس، سایت باید با HTTPS باز شود."); return declineCall(); }
-    setCall({ code: incoming.code, convId: incoming.convId, video: incoming.video, title: incoming.from.name }); setIncoming(null);
+    const conv = convs.find(c => c.id === incoming.convId);
+    setCall({ code: incoming.code, convId: incoming.convId, video: incoming.video, title: incoming.from.name, group: conv?.type === "group" && !incoming.video }); setIncoming(null);
   }
   function declineCall() { socket && socket.send({ t: "call-decline", convId: incoming.convId, code: incoming.code }); setIncoming(null); }
 
@@ -364,10 +397,10 @@ function Main({ user, setUser, onLogout, offline = false }) {
       <div className="side-label">منو</div>
       <nav className="main-nav">
         <button className={tab === "messages" ? "selected" : ""} onClick={() => setTab("messages")}><MessageCircle /> پیام‌ها {totalUnread > 0 && <span className="nav-count">{fa(totalUnread)}</span>}</button>
-        <button className={tab === "groups" ? "selected" : ""} onClick={() => setTab("groups")}><Users /> طویله نادر</button>
-        <button onClick={createMeeting}><Video /> کوه خوری</button>
+        <button className={tab === "groups" ? "selected" : ""} onClick={() => setTab("groups")}><Users /> گروه‌ها</button>
+        <button onClick={createMeeting}><Video /> ویس کال</button>
       </nav>
-      <div className="section-head"><span>پیام‌های اخیر</span><button className="tiny-btn" onClick={() => openModal("newchat")}><Plus size={16} /></button></div>
+      <div className="section-head"><span>پیام‌ها</span><button className="tiny-btn" onClick={() => openModal("newchat")}><Plus size={16} /></button></div>
       <div className="people-list">
         {filtered.map(c => { const v = viewOf(c); return <button key={c.id} className={`person-row ${activeId === c.id ? "active" : ""}`} onClick={() => openConv(c.id)}>
           <Avatar person={v} hideDot={v.group} /><span className="person-info"><b>{v.name}</b><small>{preview(c)}</small></span><span className="person-meta"><small>{c.lastMessage ? fmtTime(c.lastMessage.createdAt) : ""}</small>{c.unread > 0 && <i>{fa(c.unread)}</i>}</span>
@@ -382,7 +415,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
 
     <main className="main-area">
       <header className="topbar">
-        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "طویله نادر" : tab === "watch" ? "ببین و برین" : tab === "videos" ? "گالری Porn" : "پیام‌ها"}</b></div></div>
+        <div className="top-left"><button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)}><Menu /></button><div className="breadcrumb">فضای دوستان <span>/</span> <b>{tab === "workspace" ? "فضای دوستان" : tab === "groups" ? "گروه‌ها" : tab === "watch" ? "تماشای گروهی" : tab === "videos" ? "گالری ویدیو" : "پیام‌ها"}</b></div></div>
         <div className="top-actions"><div className="searchbox"><Search size={17} /><input ref={searchRef} placeholder="جست‌وجو..." value={query} onChange={e => setQuery(e.target.value)} /><kbd>⌘ K</kbd></div><button className="icon-btn notification" onClick={() => openModal("notifications")}><Bell size={19} />{totalUnread > 0 && <i />}</button><div className="top-avatar" onClick={() => { setNameDraft(user.name); openModal("settings"); }}>{user.avatarUrl ? <img src={apiAssetUrl(user.avatarUrl) + "?t=" + encodeURIComponent(getToken())} alt="" /> : me.avatar}</div></div>
       </header>
       {!connected && <div className="conn-banner">اتصال قطع شد؛ در حال تلاش مجدد…</div>}
@@ -400,19 +433,19 @@ function Main({ user, setUser, onLogout, offline = false }) {
         <div className="friends-space-cards">
           <button className="friends-space-card watch-card" onClick={() => setTab("watch")}>
             <span className="friends-card-icon"><Film size={25} /></span>
-            <span className="friends-card-content"><b>ببین و برین</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
+            <span className="friends-card-content"><b>تماشای گروهی</b><small>اتاق بساز، ویدیو پخش کن و هم‌زمان با دوستات چت کن.</small></span>
             <span className="friends-card-action">ورود به تماشا <span>←</span></span>
           </button>
           <button className="friends-space-card videos-card" onClick={() => setTab("videos")}>
             <span className="friends-card-icon"><VideoIcon size={25} /></span>
-            <span className="friends-card-content"><b>گالری Porn</b><small>همه ویدیو آپلود کنن و ویدیوهای همدیگه رو ببینن.</small></span>
+            <span className="friends-card-content"><b>گالری ویدیو</b><small>همه ویدیو آپلود کنن و ویدیوهای همدیگه رو ببینن.</small></span>
             <span className="friends-card-action">ورود به گالری <span>←</span></span>
           </button>
         </div>
       </section> : tab === "videos" ? <VideoGallery user={user} notify={showToast} /> : tab === "watch" ? <WatchParty socket={socket} user={user} notify={showToast} ice={ice} /> : tab === "groups" ? (groups.length
-        ? <section className="groups-page"><div className="groups-head"><h2>طویله نادری شما</h2><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></div>
+        ? <section className="groups-page"><div className="groups-head"><h2>گروه‌ها</h2><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></div>
             <div className="people-list">{groups.map(c => { const v = viewOf(c); return <button key={c.id} className="person-row" onClick={() => openConv(c.id)}><Avatar person={v} hideDot /><span className="person-info"><b>{v.name}</b><small>{v.handle} · {preview(c)}</small></span><span className="person-meta">{c.unread > 0 && <i>{fa(c.unread)}</i>}</span></button>; })}</div></section>
-        : <section className="empty-groups"><div className="empty-icon"><Users size={30} /></div><h2>طویله نادری شما</h2><p>برای شروع، یک گروه جدید بساز و دوستانت رو دعوت کن.</p><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></section>)
+        : <section className="empty-groups"><div className="empty-icon"><Users size={30} /></div><h2>گروه‌ها</h2><p>برای شروع، یک گروه جدید بساز و دوستانت رو دعوت کن.</p><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></section>)
       : !active ? <section className="empty-groups"><div className="empty-icon"><MessageCircle size={30} /></div><h2>{!loadedConvs ? "…" : convs.length ? "یک گفتگو را انتخاب کن" : "هنوز گفتگویی نداری"}</h2><p>{convs.length ? "از فهرست کنار، گفتگویی را باز کن." : "یک دوست را با نام کاربری‌اش پیدا کن و گفتگو را شروع کن."}</p><button className="primary-btn" onClick={() => openModal("newchat")}><Plus size={17} /> شروع گفتگوی جدید</button></section>
       : <div className="chat-layout">
         <section className="chat-panel">
@@ -420,6 +453,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
             <div className="chat-person"><Avatar person={sel} hideDot={sel.group} /><div><h2>{sel.name}</h2><span>{typingNow.length ? <>در حال نوشتن…</> : sel.group ? sel.handle : <><i className={sel.online ? "status-dot" : ""} />{sel.online ? "آنلاین" : lastSeenText(sel.lastSeen)}</>}</span></div></div>
             <div className="chat-tools"><button className="tool-btn" title="تغییر پس‌زمینه گفتگو" onClick={() => chatBgRef.current?.click()}><ImageIcon size={18} /></button>{chatBackground && <button className="tool-btn" title="حذف پس‌زمینه سفارشی" onClick={resetChatBackground}><X size={17} /></button>}<input ref={chatBgRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={chooseChatBackground} /><button className="tool-btn" title="تماس صوتی" onClick={() => startCall(false)}><Phone size={18} /></button><button className="tool-btn" title="تماس تصویری" onClick={() => startCall(true)}><VideoIcon size={19} /></button><button className="tool-btn" title="اطلاعات" onClick={() => openModal("info")}><MoreHorizontal size={20} /></button></div>
           </div>
+          
           <div className={`messages ${chatBackground ? "has-chat-background" : ""}`} ref={messagesRef} style={chatBackground ? { backgroundImage: `linear-gradient(rgba(7,12,22,.72),rgba(7,12,22,.78)),url("${chatBackground}")` } : undefined}>
             {thread.hasMore && <button className="load-older" onClick={loadOlder}>پیام‌های قبلی</button>}
             {!thread.loaded && <div className="msg-empty">…</div>}
@@ -438,7 +472,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
                       {m.file && (isImg(m.file.mime)
                         ? <a href={fileUrl(m.file.id)} target="_blank" rel="noreferrer"><img className="msg-img" src={fileUrl(m.file.id)} alt={m.file.name} /></a>
                         : <a className="file-chip" href={fileUrl(m.file.id)} target="_blank" rel="noreferrer"><FileText size={20} /><span><b>{m.file.name}</b><small>{sizeText(m.file.size)}</small></span></a>)}
-                      {m.text}
+                      {renderMessageText(m.text)}
                     </div>
                     <span className="message-time">{fmtTime(m.createdAt)} {mine ? (seen ? "✓✓" : "✓") : ""}</span>
                   </div>
@@ -456,6 +490,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
             <button className="send-btn" type="submit"><Send size={18} /></button>
           </form>
           <div className="composer-hint">Enter برای ارسال پیام <span>•</span> ارتباطت امن و خصوصی می‌مونه</div>
+
         </section>
         <aside className="details-panel">
           <div className="detail-top"><span>اطلاعات گفتگو</span><button className="icon-btn" onClick={() => openModal("more")}><MoreHorizontal size={18} /></button></div>
@@ -491,7 +526,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
             {userQuery.trim() && !userResults.length && <div className="files-empty">کاربری پیدا نشد</div>}</div>
           {modal === "newgroup" && <button className="primary-btn full" disabled={busy || !groupTitle.trim() || !groupSel.length} onClick={createGroup}>ساخت گروه</button>}</>}
 
-        {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌های اخیر» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «کوه خوری» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
+        {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌ها» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «ویس کال» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
         {modal === "notifications" && <><div className="modal-symbol"><Bell size={25} /></div><h2>اعلان‌ها</h2>
           <p>{!("Notification" in window) ? "مرورگر شما از اعلان پشتیبانی نمی‌کند." : Notification.permission === "granted" ? "اعلان پیام‌ها وقتی صفحه در پس‌زمینه است فعال است." : Notification.permission === "denied" ? "اعلان‌ها در مرورگر بسته شده‌اند؛ از تنظیمات سایت در مرورگر باز کن." : "برای دیدن پیام‌های جدید وقتی در تب دیگری هستی، اعلان را فعال کن."}</p>
           {"Notification" in window && Notification.permission === "default" && <button className="primary-btn full" onClick={() => Notification.requestPermission().then(() => setModal(""))}>فعال‌سازی اعلان</button>}</>}
@@ -501,7 +536,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
 
     {modal === "settings" && <SettingsPanel user={user} nameDraft={nameDraft} setNameDraft={setNameDraft} onSaveName={saveName} onLogout={onLogout} onClose={() => setModal("")} avatarRef={avatarRef} onUploadAvatar={uploadAvatar} onRemoveAvatar={removeAvatar} />}
 
-    {call && <Call socket={socket} user={user} code={call.code} wantVideo={call.video} title={call.title} ice={ice} onLeave={leaveCall} />}
+    {call && <Call socket={socket} user={user} code={call.code} wantVideo={call.video} title={call.title} ice={ice} onLeave={leaveCall} members={callConversation?.members || []} />}
   </div>;
 }
 

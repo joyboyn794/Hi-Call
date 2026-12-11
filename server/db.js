@@ -43,6 +43,18 @@ CREATE TABLE IF NOT EXISTS community_videos(
   stored TEXT NOT NULL, created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_community_videos_created ON community_videos(created_at DESC);
+CREATE TABLE IF NOT EXISTS call_media(
+  id INTEGER PRIMARY KEY,
+  room_code TEXT NOT NULL,
+  owner_id INTEGER NOT NULL REFERENCES users(id),
+  owner_peer_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  stored TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_call_media_room ON call_media(room_code);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS admins(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
