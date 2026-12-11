@@ -400,7 +400,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
         <button className={tab === "groups" ? "selected" : ""} onClick={() => setTab("groups")}><Users /> گروه‌ها</button>
         <button onClick={createMeeting}><Video /> ویس کال</button>
       </nav>
-      <div className="section-head"><span>پیام‌های اخیر</span><button className="tiny-btn" onClick={() => openModal("newchat")}><Plus size={16} /></button></div>
+      <div className="section-head"><span>پیام‌ها</span><button className="tiny-btn" onClick={() => openModal("newchat")}><Plus size={16} /></button></div>
       <div className="people-list">
         {filtered.map(c => { const v = viewOf(c); return <button key={c.id} className={`person-row ${activeId === c.id ? "active" : ""}`} onClick={() => openConv(c.id)}>
           <Avatar person={v} hideDot={v.group} /><span className="person-info"><b>{v.name}</b><small>{preview(c)}</small></span><span className="person-meta"><small>{c.lastMessage ? fmtTime(c.lastMessage.createdAt) : ""}</small>{c.unread > 0 && <i>{fa(c.unread)}</i>}</span>
@@ -443,9 +443,9 @@ function Main({ user, setUser, onLogout, offline = false }) {
           </button>
         </div>
       </section> : tab === "videos" ? <VideoGallery user={user} notify={showToast} /> : tab === "watch" ? <WatchParty socket={socket} user={user} notify={showToast} ice={ice} /> : tab === "groups" ? (groups.length
-        ? <section className="groups-page"><div className="groups-head"><h2>گروه‌های من</h2><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></div>
+        ? <section className="groups-page"><div className="groups-head"><h2>گروه‌ها</h2><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></div>
             <div className="people-list">{groups.map(c => { const v = viewOf(c); return <button key={c.id} className="person-row" onClick={() => openConv(c.id)}><Avatar person={v} hideDot /><span className="person-info"><b>{v.name}</b><small>{v.handle} · {preview(c)}</small></span><span className="person-meta">{c.unread > 0 && <i>{fa(c.unread)}</i>}</span></button>; })}</div></section>
-        : <section className="empty-groups"><div className="empty-icon"><Users size={30} /></div><h2>گروه‌های من</h2><p>برای شروع، یک گروه جدید بساز و دوستانت رو دعوت کن.</p><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></section>)
+        : <section className="empty-groups"><div className="empty-icon"><Users size={30} /></div><h2>گروه‌ها</h2><p>برای شروع، یک گروه جدید بساز و دوستانت رو دعوت کن.</p><button className="primary-btn" onClick={() => openModal("newgroup")}><Plus size={17} /> ساخت گروه جدید</button></section>)
       : !active ? <section className="empty-groups"><div className="empty-icon"><MessageCircle size={30} /></div><h2>{!loadedConvs ? "…" : convs.length ? "یک گفتگو را انتخاب کن" : "هنوز گفتگویی نداری"}</h2><p>{convs.length ? "از فهرست کنار، گفتگویی را باز کن." : "یک دوست را با نام کاربری‌اش پیدا کن و گفتگو را شروع کن."}</p><button className="primary-btn" onClick={() => openModal("newchat")}><Plus size={17} /> شروع گفتگوی جدید</button></section>
       : <div className="chat-layout">
         <section className="chat-panel">
@@ -526,7 +526,7 @@ function Main({ user, setUser, onLogout, offline = false }) {
             {userQuery.trim() && !userResults.length && <div className="files-empty">کاربری پیدا نشد</div>}</div>
           {modal === "newgroup" && <button className="primary-btn full" disabled={busy || !groupTitle.trim() || !groupSel.length} onClick={createGroup}>ساخت گروه</button>}</>}
 
-        {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌های اخیر» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «ویس کال» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
+        {modal === "help" && <><div className="modal-symbol"><CircleHelp size={25} /></div><h2>راهنما</h2><p>با «+» کنار «پیام‌ها» یک دوست را با نام کاربری‌اش پیدا کن. دکمه‌های تلفن و دوربین بالای گفتگو تماس صوتی و تصویری را شروع می‌کنند. از «ویس کال» لینک جلسه بساز و برای دوستانت بفرست. برای تماس باید به میکروفون و دوربین اجازه بدهی.</p><button className="primary-btn full" onClick={() => setModal("")}>باشه</button></>}
         {modal === "notifications" && <><div className="modal-symbol"><Bell size={25} /></div><h2>اعلان‌ها</h2>
           <p>{!("Notification" in window) ? "مرورگر شما از اعلان پشتیبانی نمی‌کند." : Notification.permission === "granted" ? "اعلان پیام‌ها وقتی صفحه در پس‌زمینه است فعال است." : Notification.permission === "denied" ? "اعلان‌ها در مرورگر بسته شده‌اند؛ از تنظیمات سایت در مرورگر باز کن." : "برای دیدن پیام‌های جدید وقتی در تب دیگری هستی، اعلان را فعال کن."}</p>
           {"Notification" in window && Notification.permission === "default" && <button className="primary-btn full" onClick={() => Notification.requestPermission().then(() => setModal(""))}>فعال‌سازی اعلان</button>}</>}
