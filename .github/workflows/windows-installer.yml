@@ -3,7 +3,7 @@ name: Build Hi-Call Windows Installer
 on:
   push:
     branches:
-      - main
+      - feature/desktop-multi-monitor-share
     paths:
       - "src/**"
       - "server/**"
@@ -21,10 +21,8 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout main
+      - name: Checkout current primary branch
         uses: actions/checkout@v4
-        with:
-          ref: main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
