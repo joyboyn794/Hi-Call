@@ -4,7 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - redesign-v2
+      - feature/desktop-multi-monitor-share
+      - "codex/**"
     paths:
       - "src/**"
       - "public/**"
@@ -15,6 +18,16 @@ on:
       - "server/**"
       - ".env.example"
       - "README.md"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "vite.config.js"
+      - "capacitor.config.json"
+      - "server/**"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -30,7 +43,8 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -39,7 +53,7 @@ jobs:
           java-version: "17"
 
       - name: Install dependencies
-        run: npm install --ignore-scripts
+        run: npm install --ignore-scripts --no-audit --no-fund
 
       - name: Build web app
         env:
@@ -63,7 +77,7 @@ jobs:
               "android.permission.ACCESS_NETWORK_STATE",
           ]
           for permission in permissions:
-              line = f'    <uses-permission android:name="{permission}" />\n'
+              line = f'    <uses-permission android:name="{permission}" />\\n'
               if permission not in content:
                   content = content.replace("    <application", line + "    <application", 1)
           manifest.write_text(content)
@@ -84,3 +98,4 @@ jobs:
           name: Hi-Call-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 30
