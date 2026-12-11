@@ -34,7 +34,7 @@ function startBackend() {
   const dataDir = path.join(userDataDir, "data");
   const logFile = path.join(userDataDir, "backend.log");
   fs.mkdirSync(userDataDir, { recursive: true });
-  fs.appendFileSync(logFile, "\n\\n===== Hi-Call backend start " + new Date().toISOString() + " =====\\n");
+  fs.appendFileSync(logFile, "\n===== Hi-Call backend start " + new Date().toISOString() + " =====\n");
   serverProcess = utilityProcess.fork(serverEntry, [], {
     cwd: app.isPackaged ? path.dirname(serverEntry) : app.getAppPath(),
     env: {
@@ -52,10 +52,10 @@ function startBackend() {
     fs.appendFileSync(logFile, "[stderr] " + chunk.toString());
   });
   serverProcess.on("error", error => {
-    fs.appendFileSync(logFile, "[process error] " + (error?.stack || error) + "\\n");
+    fs.appendFileSync(logFile, "[process error] " + (error?.stack || error) + "\n");
   });
   serverProcess.on("exit", code => {
-    fs.appendFileSync(logFile, "[exit] code=" + code + "\\n");
+    fs.appendFileSync(logFile, "[exit] code=" + code + "\n");
     if (!quitting && code !== 0) console.error("Hi-Call backend exited:", code, "Log:", logFile);
   });
 }
