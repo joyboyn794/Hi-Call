@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - feature/desktop-multi-monitor-share
       - redesign-v2
     paths:
       - "src/**"

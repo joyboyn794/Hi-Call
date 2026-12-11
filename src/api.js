@@ -1,4 +1,12 @@
 const TK = "hicall_token";
+const DEVICE_KEY = "hicall_device_id";
+export const getDeviceId = () => {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, "0")).join(""); localStorage.setItem(DEVICE_KEY, id); }
+    return id;
+  } catch { return ""; }
+};
 
 // Set VITE_API_URL when building a client that must connect to a separately hosted
 // Hi-Call server. Leave it empty for the existing same-origin/local setup.
@@ -8,7 +16,7 @@ const socketUrl = token => {
   const base = new URL(API_BASE_URL || location.origin);
   base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
   base.pathname = "/ws";
-  base.search = "?token=" + encodeURIComponent(token);
+  base.search = "?token=" + encodeURIComponent(token) + "&deviceId=" + encodeURIComponent(getDeviceId());
   base.hash = "";
   return base.toString();
 };
@@ -20,6 +28,8 @@ export async function api(path, { method = "GET", body, raw, query } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = "Bearer " + token;
+  const deviceId = getDeviceId();
+  if (deviceId) headers["X-Device-ID"] = deviceId;
   if (body && !raw) headers["Content-Type"] = "application/json";
   let res;
   try {
@@ -38,7 +48,7 @@ export async function api(path, { method = "GET", body, raw, query } = {}) {
 }
 
 export const apiAssetUrl = path => /^https?:\/\//i.test(String(path || "")) ? path : (API_BASE_URL ? API_BASE_URL + (String(path || "").startsWith("/") ? path : "/" + path) : path);
-export const fileUrl = id => apiAssetUrl("/api/files/" + id) + "?t=" + encodeURIComponent(getToken());
+export const fileUrl = id => apiAssetUrl("/api/files/" + id) + "?t=" + encodeURIComponent(getToken()) + "&d=" + encodeURIComponent(getDeviceId());
 
 // WebSocket with automatic reconnect. Emits {t:"_open"}, {t:"_close"} and {t:"_unauthorized"} besides server events.
 export class Socket {
