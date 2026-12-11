@@ -1,6 +1,7 @@
 const { app, BrowserWindow, session, shell, desktopCapturer, utilityProcess } = require("electron");
 const net = require("node:net");
 const path = require("node:path");
+const fs = require("node:fs");
 
 const PORT = 3001;
 const DEV_URL = "http://127.0.0.1:5173";
@@ -29,7 +30,11 @@ function startBackend() {
     ? path.join(process.resourcesPath, "app.asar.unpacked", "server", "index.js")
     : path.join(app.getAppPath(), "server", "index.js");
 
-  const dataDir = path.join(app.getPath("userData"), "data");
+  const userDataDir = app.getPath("userData");
+  const dataDir = path.join(userDataDir, "data");
+  const logFile = path.join(userDataDir, "backend.log");
+  fs.mkdirSync(userDataDir, { recursive: true });
+  fs.appendFileSync(logFile, "\n\\n===== Hi-Call backend start " + new Date().toISOString() + " =====\\n");
   serverProcess = utilityProcess.fork(serverEntry, [], {
     cwd: app.isPackaged ? path.dirname(serverEntry) : app.getAppPath(),
     env: {
@@ -37,11 +42,21 @@ function startBackend() {
       PORT: String(PORT),
       DATA_DIR: dataDir
     },
-    stdio: "ignore",
+    stdio: "pipe",
     serviceName: "Hi-Call Backend"
   });
+  serverProcess.stdout?.on("data", chunk => {
+    fs.appendFileSync(logFile, "[stdout] " + chunk.toString());
+  });
+  serverProcess.stderr?.on("data", chunk => {
+    fs.appendFileSync(logFile, "[stderr] " + chunk.toString());
+  });
+  serverProcess.on("error", error => {
+    fs.appendFileSync(logFile, "[process error] " + (error?.stack || error) + "\\n");
+  });
   serverProcess.on("exit", code => {
-    if (!quitting && code !== 0) console.error("Hi-Call backend exited:", code);
+    fs.appendFileSync(logFile, "[exit] code=" + code + "\\n");
+    if (!quitting && code !== 0) console.error("Hi-Call backend exited:", code, "Log:", logFile);
   });
 }
 
