@@ -191,7 +191,7 @@ export default function WatchParty({ socket, user, notify, ice }) {
   }
 
   return <section className="watch-page">
-    <div className="watch-heading"><div><div className="watch-eyebrow"><Film size={15}/> HI-CALL CINEMA</div><h1>تماشای گروهی</h1><p>فیلم را با دوستانت در یک اتاق مشترک تماشا کن.</p></div>
+    <div className="watch-heading"><div><div className="watch-eyebrow"><Film size={15}/> تماشای گروهی</div><h1>تماشای گروهی</h1><p>فیلم را با دوستانت در یک اتاق مشترک تماشا کن.</p></div>
       {room && <button className="watch-share" onClick={shareLink}><Copy size={16}/>{copied ? "کپی شد" : "دعوت دوستان"}</button>}
     </div>
     {!room ? <div className="watch-entry">
