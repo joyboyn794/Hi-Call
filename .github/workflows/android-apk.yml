@@ -2,9 +2,10 @@ name: Build Hi-Call Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [feature/desktop-multi-monitor-share]
   push:
-    branches:
-      - redesign-v2
+    branches: [codex/vps-sync-20261211, redesign-v2]
     paths:
       - "src/**"
       - "public/**"
@@ -13,8 +14,6 @@ on:
       - "vite.config.js"
       - "capacitor.config.json"
       - "server/**"
-      - ".env.example"
-      - "README.md"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -63,7 +62,7 @@ jobs:
               "android.permission.ACCESS_NETWORK_STATE",
           ]
           for permission in permissions:
-              line = f'    <uses-permission android:name="{permission}" />\n'
+              line = f'    <uses-permission android:name="{permission}" />\\n'
               if permission not in content:
                   content = content.replace("    <application", line + "    <application", 1)
           manifest.write_text(content)
