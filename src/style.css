@@ -545,3 +545,777 @@ html, body, #root, .app-shell {
 * {
   scrollbar-width: thin;
 }
+
+/* Shared screen zoom controls */
+.screen-zoom-controls{position:absolute;top:10px;left:10px;z-index:5;display:flex;align-items:center;gap:5px;padding:5px;border:1px solid #ffffff24;border-radius:12px;background:#080d18dd;backdrop-filter:blur(10px)}
+.screen-zoom-controls button{min-width:32px;height:32px;padding:0 7px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:8px;background:#24344d;color:#fff;font-size:10px}
+.screen-zoom-controls button:hover{background:#3979dc}
+
+
+/* Fullscreen control for local screen sharing */
+.screen-fullscreen-button {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 10;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff35;
+  border-radius: 10px;
+  background: #080d18dd;
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+.screen-fullscreen-button:hover {
+  background: #3979dc;
+}
+.tile:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+}
+.tile:fullscreen video {
+  object-fit: contain;
+}
+
+/* CSS fullscreen mode */
+.tile.screen-tile-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+  box-shadow: none !important;
+}
+.tile.screen-tile-fullscreen video {
+  object-fit: contain !important;
+}
+.tile.screen-tile-fullscreen .tile-name {
+  z-index: 2;
+}
+
+/* Shared media player inside calls */
+.call-media-panel{
+  flex:0 0 auto;max-height:34vh;overflow:auto;margin:8px 0;
+  padding:12px;border:1px solid #304767;border-radius:14px;
+  background:linear-gradient(145deg,#14243a,#0d1727);
+  color:#edf4ff;direction:rtl
+}
+.call-media-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.call-media-heading b{display:block;font-size:13px}
+.call-media-heading span{display:block;max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9eb2ce;font-size:11px;margin-top:4px}
+.call-media-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.call-media-actions button{border:1px solid #45638b;border-radius:8px;padding:7px 11px;background:#24436b;color:#fff;font-size:11px;cursor:pointer}
+.call-media-actions button:disabled{opacity:.55;cursor:wait}
+.call-media-actions .call-media-stop{background:#713443;border-color:#a44c60}
+.call-media-actions .call-media-close{padding:3px 10px;font-size:20px;background:#29364a}
+.call-media-empty,.call-media-note{font-size:11px;color:#a8bad2;padding:8px 2px}
+.call-media-note{color:#8eabd0}
+.call-media-player{display:flex;align-items:center;gap:12px}
+.call-media-file-icon{font-size:28px;color:#8eb8ff}
+.call-media-player audio{width:100%;min-width:0}
+.call-media-video{display:block;width:100%;max-height:25vh;background:#000;border-radius:10px}
+.call-media-image{display:block;max-width:100%;max-height:24vh;object-fit:contain;margin:0 auto;border-radius:10px}
+@media(max-width:700px){
+  .call-media-panel{max-height:38vh;padding:9px}
+  .call-media-heading{align-items:flex-start;flex-direction:column}
+  .call-media-heading span{max-width:75vw}
+  .call-media-actions button{padding:6px 9px}
+}
+
+/* Clickable links inside chat messages */
+.bubble .message-link {
+  color: #78b6ff;
+  text-decoration: underline;
+  text-decoration-color: #78b6ff88;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: color .15s ease;
+}
+
+.bubble .message-link:hover {
+  color: #b4d7ff;
+  text-decoration-color: currentColor;
+}
+
+
+
+/* Integrated voice room inside group chat */
+.group-call-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  padding: 10px 0 4px;
+  direction: rtl;
+}
+.group-call-slot .call-overlay.call-embedded {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  padding: 12px;
+  overflow: auto;
+  background: #0b1423;
+  border: 1px solid #263955;
+  border-radius: 16px;
+  direction: rtl;
+}
+.group-call-slot .call-top {
+  flex: 0 0 auto;
+}
+.group-call-slot .call-grid {
+  flex: 1 1 42%;
+  min-height: 180px;
+  max-height: 48%;
+  grid-auto-rows: minmax(160px, 1fr);
+  align-content: stretch;
+  overflow: auto;
+}
+.group-call-slot .call-grid .tile {
+  min-height: 160px;
+}
+.group-call-slot .call-room-details {
+  display: grid;
+  grid-template-columns: minmax(170px, .75fr) minmax(0, 1.25fr);
+  flex: 1 1 45%;
+  min-height: 175px;
+  gap: 12px;
+  overflow: hidden;
+}
+.group-call-slot .call-room-members,
+.group-call-slot .call-room-chat {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.group-call-slot .call-room-member-list,
+.group-call-slot .call-room-chat-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.group-call-slot .call-room-chat {
+  display: flex;
+  flex-direction: column;
+}
+.group-call-slot .watch-chat-form {
+  flex: 0 0 auto;
+}
+.group-call-slot .call-bar {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .group-call-slot {
+    padding: 6px 0 2px;
+  }
+  .group-call-slot .call-overlay.call-embedded {
+    padding: 8px;
+  }
+  .group-call-slot .call-room-details {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(85px, .65fr) minmax(145px, 1.35fr);
+    min-height: 250px;
+  }
+  .group-call-slot .call-grid {
+    max-height: 38%;
+  }
+}
+
+/* Fix single participant tile in embedded group calls */
+.group-call-slot .call-grid.n1 {
+  grid-template-columns: minmax(180px, 300px) !important;
+  grid-auto-rows: minmax(160px, 210px);
+  justify-content: center;
+  align-content: center;
+  flex: 1 1 42%;
+  min-height: 180px;
+  max-height: 48%;
+}
+
+.group-call-slot .call-grid.n1 .tile {
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+}
+
+
+/* Compact participant tiles in all fullscreen calls */
+.call-overlay:not(.call-embedded) .call-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 250px)) !important;
+  grid-auto-rows: minmax(140px, 190px);
+  justify-content: center;
+  align-content: center;
+  gap: 12px;
+}
+
+.call-overlay:not(.call-embedded) .call-grid.n1 {
+  grid-template-columns: minmax(170px, 250px) !important;
+}
+
+.call-overlay:not(.call-embedded) .tile {
+  width: 100%;
+  min-height: 140px;
+}
+
+@media (max-width: 700px) {
+  .call-overlay:not(.call-embedded) {
+    padding: 10px 8px 0;
+  }
+
+  .call-overlay:not(.call-embedded) .call-grid {
+    grid-template-columns: repeat(auto-fit, minmax(135px, 190px)) !important;
+    grid-auto-rows: minmax(125px, 170px);
+    gap: 8px;
+  }
+
+  .call-overlay:not(.call-embedded) .call-grid.n1 {
+    grid-template-columns: minmax(135px, 190px) !important;
+  }
+
+  .call-overlay:not(.call-embedded) .tile {
+    min-height: 125px;
+  }
+
+  .call-overlay:not(.call-embedded) .call-bar {
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Balanced participant tile sizes for fullscreen calls */
+.call-overlay:not(.call-embedded) .call-grid {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 380px)) !important;
+  grid-auto-rows: minmax(200px, 280px);
+  justify-content: center;
+  align-content: center;
+  gap: 16px;
+}
+
+.call-overlay:not(.call-embedded) .call-grid.n1 {
+  grid-template-columns: minmax(280px, 420px) !important;
+  grid-auto-rows: minmax(220px, 300px);
+}
+
+.call-overlay:not(.call-embedded) .tile {
+  min-height: 200px;
+}
+
+@media (max-width: 700px) {
+  .call-overlay:not(.call-embedded) .call-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 240px)) !important;
+    grid-auto-rows: minmax(160px, 200px);
+    gap: 10px;
+  }
+
+  .call-overlay:not(.call-embedded) .call-grid.n1 {
+    grid-template-columns: minmax(240px, 280px) !important;
+    grid-auto-rows: minmax(180px, 220px);
+  }
+
+  .call-overlay:not(.call-embedded) .tile {
+    min-height: 160px;
+  }
+}
+
+/* Screen sharing layout: participants strip above the shared screen */
+.call-overlay:not(.call-embedded) .call-grid.has-screen-share {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-height: 0;
+  overflow: hidden;
+  gap: 12px;
+}
+
+.call-overlay:not(.call-embedded) .call-participant-strip {
+  display: flex;
+  flex: 0 0 112px;
+  min-height: 0;
+  width: 100%;
+  gap: 10px;
+  align-items: stretch;
+  justify-content: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  direction: ltr;
+}
+
+.call-overlay:not(.call-embedded) .call-participant-strip .tile {
+  flex: 0 0 150px;
+  width: 150px;
+  height: 100px;
+  min-height: 90px;
+}
+
+.call-overlay:not(.call-embedded) .call-grid.has-screen-share > .tile {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 0 !important;
+  max-height: none;
+}
+
+.call-overlay:not(.call-embedded) .call-grid.has-screen-share > .tile video {
+  object-fit: contain;
+}
+
+@media (max-width: 700px) {
+  .call-overlay:not(.call-embedded) .call-grid.has-screen-share {
+    gap: 8px;
+  }
+
+  .call-overlay:not(.call-embedded) .call-participant-strip {
+    flex-basis: 88px;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .call-overlay:not(.call-embedded) .call-participant-strip .tile {
+    flex-basis: 112px;
+    width: 112px;
+    height: 80px;
+    min-height: 75px;
+  }
+}
+
+
+/* Screen-share workspace: large shared screen, separate owner card and right chat */
+.call-overlay:not(.call-embedded) .call-grid.has-screen-share {
+  direction: ltr;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.call-overlay:not(.call-embedded) .call-share-stage {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  grid-template-rows: 104px minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.call-overlay:not(.call-embedded) .call-share-owner {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 0;
+}
+
+.call-overlay:not(.call-embedded) .call-share-owner .tile {
+  width: 190px;
+  min-width: 150px;
+  height: 104px;
+  min-height: 0;
+  flex: 0 0 190px;
+}
+
+.call-overlay:not(.call-embedded) .call-share-screen {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.call-overlay:not(.call-embedded) .call-share-screen > .tile {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0 !important;
+  max-height: none;
+}
+
+.call-overlay:not(.call-embedded) .call-share-screen > .tile video {
+  object-fit: contain;
+}
+
+.call-overlay:not(.call-embedded) .call-share-chat {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #111720;
+  border: 1px solid #283445;
+  border-radius: 14px;
+}
+
+.call-overlay:not(.call-embedded) .call-share-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 13px;
+  border-bottom: 1px solid #283445;
+  color: #e8edf7;
+  font-size: 13px;
+}
+
+.call-overlay:not(.call-embedded) .call-share-chat-header span {
+  color: #8998ad;
+  font-size: 10px;
+}
+
+.call-overlay:not(.call-embedded) .call-share-chat-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.call-overlay:not(.call-embedded) .call-share-chat .watch-chat-form {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 900px) {
+  .call-overlay:not(.call-embedded) .call-grid.has-screen-share {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 700px) {
+  .call-overlay:not(.call-embedded) .call-grid.has-screen-share {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(220px, 1fr) minmax(190px, 34%);
+    gap: 8px;
+    overflow-y: auto;
+  }
+
+  .call-overlay:not(.call-embedded) .call-share-stage {
+    grid-column: 1;
+    grid-row: 1;
+    grid-template-rows: 76px minmax(140px, 1fr);
+    gap: 7px;
+  }
+
+  .call-overlay:not(.call-embedded) .call-share-owner .tile {
+    width: 140px;
+    min-width: 120px;
+    height: 76px;
+    flex-basis: 140px;
+  }
+
+  .call-overlay:not(.call-embedded) .call-share-chat {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 190px;
+  }
+
+  .call-overlay:not(.call-embedded) .call-share-chat-list {
+    padding: 9px;
+    gap: 9px;
+  }
+}
+
+
+/* Keep the conversation panel visible throughout every call */
+.call-overlay:not(.call-embedded) .call-grid.has-call-chat {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.call-overlay:not(.call-embedded) .call-normal-stage {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-auto-rows: minmax(180px, 1fr);
+  align-content: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.call-overlay:not(.call-embedded) .call-share-chat {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+@media (max-width: 900px) {
+  .call-overlay:not(.call-embedded) .call-grid.has-call-chat {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 700px) {
+  .call-overlay:not(.call-embedded) .call-grid.has-call-chat {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(180px, 1fr) minmax(190px, 36%);
+    overflow-y: auto;
+  }
+
+  .call-overlay:not(.call-embedded) .call-normal-stage {
+    grid-column: 1;
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(150px, 1fr);
+  }
+
+  .call-overlay:not(.call-embedded) .call-share-chat {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 190px;
+  }
+}
+
+
+/* Keep Persian content RTL while placing the share stage left and chat right */
+.call-overlay:not(.call-embedded) .call-share-stage,
+.call-overlay:not(.call-embedded) .call-share-chat {
+  direction: rtl;
+}
+
+
+/* Call layout: participant stage on the right, ephemeral chat on the left */
+.call-overlay:not(.call-embedded) .call-grid.has-call-chat {
+  direction: rtl;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  align-content: stretch;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.call-overlay:not(.call-embedded) .call-normal-stage,
+.call-overlay:not(.call-embedded) .call-share-stage {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+
+.call-overlay:not(.call-embedded) .call-normal-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.call-overlay:not(.call-embedded) .call-normal-stage > .tile {
+  flex: 1 0 180px;
+  width: 100%;
+  min-width: 0;
+  min-height: 180px;
+  max-height: 340px;
+}
+
+.call-overlay:not(.call-embedded) .call-share-stage {
+  display: grid;
+  grid-template-rows: 82px minmax(0, 1fr);
+  gap: 10px;
+  overflow: hidden;
+}
+
+.call-overlay:not(.call-embedded) .call-share-owner,
+.call-overlay:not(.call-embedded) .call-share-screen {
+  min-width: 0;
+  min-height: 0;
+}
+
+.call-overlay:not(.call-embedded) .call-share-owner .tile,
+.call-overlay:not(.call-embedded) .call-share-screen > .tile {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.call-overlay:not(.call-embedded) .call-share-screen {
+  overflow: hidden;
+}
+
+.call-overlay:not(.call-embedded) .call-share-chat {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  direction: rtl;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.call-overlay:not(.call-embedded) .call-share-chat-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 700px) {
+  .call-overlay:not(.call-embedded) .call-grid.has-call-chat {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(160px, 1fr) minmax(180px, 38%);
+    overflow-y: auto;
+  }
+
+  .call-overlay:not(.call-embedded) .call-normal-stage,
+  .call-overlay:not(.call-embedded) .call-share-stage {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .call-overlay:not(.call-embedded) .call-share-chat {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 180px;
+  }
+}
+
+/* Force the call workspace to occupy the full available viewport width */
+.call-overlay:not(.call-embedded) > .call-grid.has-call-chat {
+  display: grid !important;
+  width: calc(100vw - 28px) !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  align-self: stretch !important;
+  flex: 1 1 auto !important;
+  box-sizing: border-box !important;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 32%) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  direction: rtl !important;
+  justify-content: stretch !important;
+  align-content: stretch !important;
+}
+
+.call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-stage,
+.call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-normal-stage {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-chat {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+@media (max-width: 700px) {
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat {
+    width: 100% !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(180px, 1fr) minmax(180px, 38%) !important;
+  }
+
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-chat {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+  }
+
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-stage,
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-normal-stage {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+  }
+}
+
+/* Put call chat on the RIGHT and participant/share stage on the LEFT */
+@media (min-width: 701px) {
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat {
+    direction: rtl !important;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 32%) !important;
+  }
+
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-chat {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+  }
+
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-stage,
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-normal-stage {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+  }
+}
+
+/* Balance call layout: compact chat on the right, wider participants on the left */
+@media (min-width: 701px) {
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat {
+    grid-template-columns: minmax(280px, 30%) minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-chat {
+    grid-column: 1 !important;
+    min-width: 0 !important;
+  }
+
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-stage,
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-normal-stage {
+    grid-column: 2 !important;
+    min-width: 0 !important;
+  }
+}
+
+/* Smaller call chat panel */
+@media (min-width: 701px) {
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat {
+    grid-template-columns: minmax(220px, 22%) minmax(0, 1fr) !important;
+  }
+
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-chat {
+    grid-column: 1 !important;
+  }
+
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-share-stage,
+  .call-overlay:not(.call-embedded) > .call-grid.has-call-chat > .call-normal-stage {
+    grid-column: 2 !important;
+  }
+}
