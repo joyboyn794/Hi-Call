@@ -484,11 +484,15 @@ function adminLog(admin, action, details, req) {
 }
 app.post("/api/admin/login", async (req, res) => {
   const username = String(req.body.username || "").trim().toLowerCase();
+  const key = req.ip + "|admin:" + username;
+  if (throttled(key)) return res.status(429).json({ error: "تلاش‌های ناموفق زیاد بود. چند دقیقه بعد دوباره امتحان کنید." });
   const admin = adminByName.get(username);
   const valid = admin && !admin.disabled && await bcrypt.compare(String(req.body.password || ""), admin.password_hash);
   if (!valid) {
+    failed(key);
     return res.status(401).json({ error: "نام کاربری یا رمز مدیر اشتباه است." });
   }
+  attempts.delete(key);
   db.prepare("UPDATE admins SET last_login_at=? WHERE id=?").run(now(), admin.id);
   adminLog(admin, "admin.login", null, req);
   res.json({ token: adminToken(admin), admin: { username: admin.username } });
