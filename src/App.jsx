@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { api, getToken, setToken, Socket, fileUrl, apiAssetUrl, API_BASE_URL, randomCode, meetLink, getDeviceId } from "./api.js";
 import Auth from "./Auth.jsx";
+import OfflineHome from "./OfflineHome.jsx";
 import Call from "./Call.jsx";
 import WatchParty from "./WatchParty.jsx";
 import VideoGallery from "./VideoGallery.jsx";
@@ -97,7 +98,7 @@ function ChatApp() {
   if (!ready) return <div className="boot" />;
   if (nativeOffline) {
     if (!user) return <Auth offline onAuth={setUser} />;
-    return <Main user={user} setUser={setUser} offline onLogout={() => { localStorage.removeItem("hicall_offline_session"); setUser(null); }} />;
+    return <OfflineHome user={user} onLogout={() => { localStorage.removeItem("hicall_offline_session"); setUser(null); }} />;
   }
   if (!user) return <Auth onAuth={setUser} />;
   return <Main user={user} setUser={setUser} onLogout={() => { setToken(""); setUser(null); }} />;
@@ -130,6 +131,11 @@ function Main({ user, setUser, onLogout, offline = false }) {
   const [groupSel, setGroupSel] = useState([]);
   const [nameDraft, setNameDraft] = useState(user.name);
   const [chatBackground, setChatBackground] = useState("");
+  const [messageSearchOpen, setMessageSearchOpen] = useState(false);
+  const [messageSearch, setMessageSearch] = useState("");
+  const [messageSearchResults, setMessageSearchResults] = useState([]);
+  const [messageSearchBusy, setMessageSearchBusy] = useState(false);
+  const [messageSearchError, setMessageSearchError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const messagesRef = useRef(null), searchRef = useRef(null), fileRef = useRef(null), avatarRef = useRef(null), chatBgRef = useRef(null);
@@ -225,6 +231,22 @@ function Main({ user, setUser, onLogout, offline = false }) {
     if (!activeId || (msgs[activeId] && msgs[activeId].loaded)) return;
     api(`/conversations/${activeId}/messages`).then(d => setMsgs(all => ({ ...all, [activeId]: { list: d.messages, hasMore: d.hasMore, loaded: true } }))).catch(e => showToast(e.message));
   }, [activeId]); // eslint-disable-line
+
+  useEffect(() => {
+    setMessageSearch(""); setMessageSearchResults([]); setMessageSearchError("");
+  }, [activeId]);
+  useEffect(() => {
+    if (!messageSearchOpen || offline || !activeId) return;
+    const term = messageSearch.trim();
+    if (term.length < 2) { setMessageSearchResults([]); setMessageSearchError(term ? "برای جست‌وجو حداقل ۲ نویسه وارد کن." : ""); return; }
+    let cancelled = false;
+    setMessageSearchBusy(true); setMessageSearchError("");
+    const timer = setTimeout(() => api(`/conversations/${activeId}/search`, { query: { q: term } })
+      .then(data => { if (!cancelled) setMessageSearchResults(data.messages); })
+      .catch(error => { if (!cancelled) setMessageSearchError(error.message); })
+      .finally(() => { if (!cancelled) setMessageSearchBusy(false); }), 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [messageSearch, messageSearchOpen, activeId, offline]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -451,8 +473,9 @@ function Main({ user, setUser, onLogout, offline = false }) {
         <section className="chat-panel">
           <div className="chat-header">
             <div className="chat-person"><Avatar person={sel} hideDot={sel.group} /><div><h2>{sel.name}</h2><span>{typingNow.length ? <>در حال نوشتن…</> : sel.group ? sel.handle : <><i className={sel.online ? "status-dot" : ""} />{sel.online ? "آنلاین" : lastSeenText(sel.lastSeen)}</>}</span></div></div>
-            <div className="chat-tools"><button className="tool-btn" title="تغییر پس‌زمینه گفتگو" onClick={() => chatBgRef.current?.click()}><ImageIcon size={18} /></button>{chatBackground && <button className="tool-btn" title="حذف پس‌زمینه سفارشی" onClick={resetChatBackground}><X size={17} /></button>}<input ref={chatBgRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={chooseChatBackground} /><button className="tool-btn" title="تماس صوتی" onClick={() => startCall(false)}><Phone size={18} /></button><button className="tool-btn" title="تماس تصویری" onClick={() => startCall(true)}><VideoIcon size={19} /></button><button className="tool-btn" title="اطلاعات" onClick={() => openModal("info")}><MoreHorizontal size={20} /></button></div>
+            <div className="chat-tools"><button className="tool-btn" title="جست‌وجو در پیام‌ها" aria-label="جست‌وجو در پیام‌ها" aria-pressed={messageSearchOpen} onClick={() => setMessageSearchOpen(open => !open)}><Search size={18} /></button><button className="tool-btn" title="تغییر پس‌زمینه گفتگو" onClick={() => chatBgRef.current?.click()}><ImageIcon size={18} /></button>{chatBackground && <button className="tool-btn" title="حذف پس‌زمینه سفارشی" onClick={resetChatBackground}><X size={17} /></button>}<input ref={chatBgRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={chooseChatBackground} /><button className="tool-btn" title="تماس صوتی" onClick={() => startCall(false)}><Phone size={18} /></button><button className="tool-btn" title="تماس تصویری" onClick={() => startCall(true)}><VideoIcon size={19} /></button><button className="tool-btn" title="اطلاعات" onClick={() => openModal("info")}><MoreHorizontal size={20} /></button></div>
           </div>
+          {messageSearchOpen && <section className="message-search-panel" aria-label="جست‌وجو در پیام‌ها"><div className="message-search-input"><Search size={16} /><input autoFocus value={messageSearch} onChange={event => setMessageSearch(event.target.value)} placeholder="عبارت موردنظر را بنویس…" aria-label="عبارت جست‌وجو" /><button type="button" className="tiny-btn" aria-label="بستن جست‌وجو" onClick={() => setMessageSearchOpen(false)}><X size={16} /></button></div>{messageSearchError ? <div className="message-search-state">{messageSearchError}</div> : messageSearchBusy ? <div className="message-search-state">در حال جست‌وجو…</div> : messageSearch.trim().length >= 2 && !messageSearchResults.length ? <div className="message-search-state">نتیجه‌ای پیدا نشد.</div> : messageSearchResults.length > 0 && <div className="message-search-results">{messageSearchResults.map(result => { const sender = active.members.find(member => member.id === result.senderId); return <article className="message-search-result" key={result.id}><span>{sender ? sender.name : "کاربر"} · {fmtTime(result.createdAt)}</span><p>{result.text}</p></article>; })}</div>}</section>}
           
           <div className={`messages ${chatBackground ? "has-chat-background" : ""}`} ref={messagesRef} style={chatBackground ? { backgroundImage: `linear-gradient(rgba(7,12,22,.72),rgba(7,12,22,.78)),url("${chatBackground}")` } : undefined}>
             {thread.hasMore && <button className="load-older" onClick={loadOlder}>پیام‌های قبلی</button>}
