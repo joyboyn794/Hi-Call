@@ -12,6 +12,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - run: npm rebuild better-sqlite3
       - run: npm test
       - run: node --check server/index.js
       - run: npm run build
