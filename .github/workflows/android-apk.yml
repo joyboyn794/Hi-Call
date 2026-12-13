@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [codex/vps-sync-20261211, redesign-v2]
+    branches: [main, codex/vps-sync-20261211, redesign-v2]
     paths:
       - "src/**"
       - "public/**"

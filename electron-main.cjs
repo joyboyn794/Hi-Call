@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, shell, desktopCapturer, utilityProcess } = require("electron");
+const { app, BrowserWindow, session, shell, desktopCapturer, utilityProcess, dialog } = require("electron");
 const net = require("node:net");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -8,6 +8,17 @@ const DEV_URL = "http://127.0.0.1:5173";
 let mainWindow = null;
 let serverProcess = null;
 let quitting = false;
+
+function assertPortAvailable(port) {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once("error", error => {
+      if (error.code === "EADDRINUSE") reject(new Error(`Hi-Call cannot start because port ${port} is already in use.`));
+      else reject(error);
+    });
+    probe.listen(port, "127.0.0.1", () => probe.close(error => error ? reject(error) : resolve()));
+  });
+}
 
 function waitForPort(port, timeout = 30000) {
   return new Promise((resolve, reject) => {
@@ -40,6 +51,7 @@ function startBackend() {
     env: {
       ...process.env,
       PORT: String(PORT),
+      HOST: "127.0.0.1",
       DATA_DIR: dataDir
     },
     stdio: "pipe",
@@ -239,12 +251,16 @@ app.whenReady().then(async () => {
   try {
     // Development uses the already-running Node backend on port 3001.
     // This keeps Electron and the browser on the same local database.
-    if (app.isPackaged) startBackend();
+    if (app.isPackaged) {
+      await assertPortAvailable(PORT);
+      startBackend();
+    }
     await waitForPort(PORT);
     if (!app.isPackaged) await waitForPort(5173);
     createWindow();
   } catch (error) {
     console.error(error);
+    if (app.isPackaged) dialog.showErrorBox("Hi-Call راه‌اندازی نشد", error.message);
     app.quit();
   }
 

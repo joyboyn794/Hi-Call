@@ -1319,3 +1319,8 @@ html, body, #root, .app-shell {
     grid-column: 2 !important;
   }
 }
+
+
+/* Auth visibility and conversation message search */
+.password-input-wrap{position:relative;display:block;width:100%}.auth-card .password-input-wrap input{padding-left:44px}.password-visibility{position:absolute;left:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:transparent;color:#9aa8bd}.password-visibility:hover{background:#26344a;color:#dce8fa}.password-visibility:focus-visible{outline:2px solid #7393d7;outline-offset:1px}
+.message-search-panel{flex-shrink:0;margin:10px 0;padding:10px;background:#151d2a;border:1px solid #2d3e59;border-radius:12px}.message-search-input{display:flex;align-items:center;gap:9px;color:#91a9cd}.message-search-input input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#e8ebee;font-size:12px;padding:8px 0}.message-search-input input::placeholder{color:#717f94}.message-search-state{padding:10px 4px 3px;color:#96a2b5;font-size:10px}.message-search-results{max-height:190px;overflow:auto;display:grid;gap:6px;margin-top:8px}.message-search-result{padding:8px 10px;background:#1a2433;border-radius:9px}.message-search-result span{font-size:9px;color:#8da5cb}.message-search-result p{margin:4px 0 0;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;color:#e3e8f0}
