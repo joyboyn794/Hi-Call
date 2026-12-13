@@ -9,8 +9,10 @@ import { WebSocketServer } from "ws";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { db, jwtSecret, DATA_DIR, UPLOAD_DIR } from "./db.js";
+import { escapeLikeTerm } from "./search.js";
 
 const PORT = process.env.PORT || 3001;
+const HOST = process.env.HOST || "0.0.0.0";
 const SECRET = jwtSecret();
 const MAX_UPLOAD = 15 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD = 200 * 1024 * 1024;
@@ -309,6 +311,19 @@ app.get("/api/conversations/:id/messages", auth, (req, res) => {
   const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
   const rows = q.msgsPage.all(id, before, 50).reverse();
   res.json({ messages: rows.map(msgOut), hasMore: rows.length === 50 });
+});
+
+app.get("/api/conversations/:id/search", auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!q.isMember.get(id, req.user.id)) return res.status(403).json({ error: "دسترسی ندارید." });
+  const term = String(req.query.q || "").trim().slice(0, 100);
+  if (term.length < 2) return res.json({ messages: [] });
+  const escaped = escapeLikeTerm(term);
+  const messages = db.prepare(`SELECT id,conv_id,sender_id,text,created_at FROM messages
+    WHERE conv_id=? AND text LIKE ? ESCAPE '\\\\' ORDER BY id DESC LIMIT 50`)
+    .all(id, `%${escaped}%`)
+    .map(row => ({ id: row.id, convId: row.conv_id, senderId: row.sender_id, text: row.text, createdAt: row.created_at }));
+  res.json({ messages });
 });
 
 app.get("/api/conversations/:id/files", auth, (req, res) => {
@@ -853,4 +868,4 @@ setInterval(() => {
   });
 }, 30000);
 
-server.listen(PORT, () => console.log(`Hi call server on http://localhost:${PORT}`));
+server.listen(PORT, HOST, () => console.log(`Hi call server on http://localhost:${PORT}`));
